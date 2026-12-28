@@ -17,6 +17,7 @@ import {
   Skull,
   Sparkles,
   Swords,
+  VenetianMask,
   Zap,
 } from 'lucide-react';
 import type { SeatPlace } from '@/domain/layouts';
@@ -42,6 +43,7 @@ export function Seat({
   compact,
   monarch,
   initiative,
+  villain,
   active,
   highlighted,
   clock,
@@ -57,6 +59,8 @@ export function Seat({
   compact: boolean;
   monarch: boolean;
   initiative: boolean;
+  /** Archenemy: juega contra todos los demás. */
+  villain: boolean;
   active: boolean;
   highlighted: boolean;
   /** El tiempo de este jugador (SeatClock). */
@@ -119,6 +123,7 @@ export function Seat({
   const tax = (seat.casts[0] + seat.casts[1]) * TAX_STEP;
   // Solo lo que está en juego.
   const marks = [
+    { on: villain, icon: <VenetianMask />, label: '', value: t.villain, tone: 'is-villain' },
     { on: monarch, icon: <Crown />, label: t.monarch, value: '' },
     { on: initiative, icon: <Castle />, label: t.initiative, value: '' },
     { on: seat.blessing, icon: <Landmark />, label: t.blessing, value: '' },
@@ -229,7 +234,11 @@ export function Seat({
             )}
             {!out &&
               marks.map((mark) => (
-                <li key={mark.key} aria-label={`${mark.label} ${mark.value}`.trim()}>
+                <li
+                  key={mark.key}
+                  className={'tone' in mark ? mark.tone : undefined}
+                  aria-label={`${mark.label} ${mark.value}`.trim()}
+                >
                   {mark.icon}
                   {mark.value}
                 </li>

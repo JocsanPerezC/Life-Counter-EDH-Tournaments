@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import type { PlanarRoll } from '@/domain/modes';
+import { PLANAR_PATHS } from '@/features/modes/planarPaths';
 import { apply, cross, dieFaces, diePose, dot, scale, type Vector } from '@/domain/dice';
 
 const SIZE = 168;
@@ -9,8 +11,17 @@ const LIGHT: Vector = [-0.35, 0.65, 0.68];
 const BLUE = [61, 90, 251];
 const GOLD = [245, 200, 76];
 
+/** Qué símbolo lleva cada cara, en los dados que no tienen números. */
+type SymbolOf = (face: number) => PlanarRoll;
+
 /** Dibuja el dado; `left` va de 1 (recién lanzado) a 0 (ya cayó). */
-function draw(context: CanvasRenderingContext2D, sides: number, value: number, left: number) {
+function draw(
+  context: CanvasRenderingContext2D,
+  sides: number,
+  value: number,
+  left: number,
+  symbolOf?: SymbolOf,
+) {
   const pose = diePose(sides, value, left);
   // Cae dando rebotes cada vez más bajos.
   const bounce = Math.abs(Math.sin(left * Math.PI * 2.5)) * left * 34;
@@ -62,8 +73,19 @@ function draw(context: CanvasRenderingContext2D, sides: number, value: number, l
     context.scale(face.room / 100, face.room / 100);
     context.font = `700 ${face.value > 9 ? 105 : 125}px "Fredoka Variable", sans-serif`;
     context.fillStyle = landed ? '#111' : '#fff';
-    const ambiguous = sides > 8 && (face.value === 6 || face.value === 9);
-    context.fillText(ambiguous ? `${face.value}.` : String(face.value), 0, 8);
+    if (symbolOf) {
+      const symbol = symbolOf(face.value);
+      if (symbol !== 'blank') {
+        context.scale(6, 6);
+        context.translate(-12, -12);
+        context.lineCap = 'round';
+        context.strokeStyle = context.fillStyle;
+        context.stroke(new Path2D(PLANAR_PATHS[symbol]));
+      }
+    } else {
+      const ambiguous = sides > 8 && (face.value === 6 || face.value === 9);
+      context.fillText(ambiguous ? `${face.value}.` : String(face.value), 0, 8);
+    }
     context.restore();
   }
 }
@@ -73,12 +95,14 @@ export function Die({
   sides,
   value,
   duration,
+  symbolOf,
   onLand,
 }: {
   sides: number;
   value: number;
   /** En milisegundos; 0 lo muestra ya en el resultado. */
   duration: number;
+  symbolOf?: SymbolOf;
   onLand: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -98,12 +122,12 @@ export function Die({
     const start = performance.now();
     const step = (now: number) => {
       const done = duration ? Math.min(1, Math.max(0, (now - start) / duration)) : 1;
-      if (context) draw(context, sides, value, (1 - done) ** 2.6);
+      if (context) draw(context, sides, value, (1 - done) ** 2.6, symbolOf);
       if (done < 1) frame = requestAnimationFrame(step);
       else land.current();
     };
     step(start);
     return () => cancelAnimationFrame(frame);
-  }, [sides, value, duration]);
+  }, [sides, value, duration, symbolOf]);
   return <canvas ref={canvas} className="die" aria-hidden="true" />;
 }

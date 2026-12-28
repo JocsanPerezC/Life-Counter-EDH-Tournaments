@@ -9,6 +9,7 @@ import {
   HeartMinus,
   HeartPulse,
   History,
+  Layers,
   LayoutGrid,
   LogOut,
   RotateCcw,
@@ -25,7 +26,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
 import { DICE } from '@/domain/dice';
-import { hasStarted, type Game } from '@/domain/game';
+import { FORMATS, type Format } from '@/domain/formats';
+import { formatDefaults, hasStarted, teamOf, type Game } from '@/domain/game';
 import { layoutsFor, placeSeats, rowCount, type Layout } from '@/domain/layouts';
 import {
   LIFE_OPTIONS,
@@ -70,7 +72,7 @@ function LayoutPreview({ players, layout }: { players: number; layout: Layout })
   );
 }
 
-type Restart = { players: number; startingLife: number };
+export type Restart = { players: number; startingLife: number; format: Format };
 
 export function MenuSheet({
   game,
@@ -94,7 +96,7 @@ export function MenuSheet({
   /** Deja de ser la mesa del torneo. */
   onLeave: () => void;
   onPlay: (change: (counter: CounterState) => CounterState) => void;
-  onRestart: (players: number, startingLife: number) => void;
+  onRestart: (next: Restart) => void;
   onLayout: (layout: Layout) => void;
   onSettings: (settings: Settings) => void;
   onChooseFirst: () => void;
@@ -103,6 +105,7 @@ export function MenuSheet({
 }) {
   const t = useTexts();
   const { players, startingLife } = game.counter;
+  const { format } = game;
   const [amount, setAmount] = useState(1);
   const [result, setResult] = useState<Throw>();
   const [pending, setPending] = useState<Restart>();
@@ -115,16 +118,16 @@ export function MenuSheet({
   // Reiniciar siempre avisa si hay algo que perder.
   const restart = (next: Restart) => {
     if (hasStarted(game)) setPending(next);
-    else onRestart(next.players, next.startingLife);
+    else onRestart(next);
   };
   const useOtherLife = (event: FormEvent) => {
     event.preventDefault();
     const life = Number(otherLife);
     if (!Number.isInteger(life) || life < 1 || life > MAX_STARTING_LIFE) return;
     setOtherLife(undefined);
-    restart({ players, startingLife: life });
+    restart({ players, startingLife: life, format });
   };
-  const loseLife = (except?: number) => {
+  const loseLife = (except?: number[]) => {
     onPlay((counter) => everyoneLoses(counter, amount, except));
     onClose();
   };
@@ -159,7 +162,7 @@ export function MenuSheet({
           <button
             type="button"
             className="button is-danger"
-            onClick={() => restart({ players, startingLife })}
+            onClick={() => restart({ players, startingLife, format })}
           >
             <RotateCcw aria-hidden="true" />
             {t.newGame}
@@ -204,7 +207,11 @@ export function MenuSheet({
             {t.allLose} {amount}
           </button>
           {game.active !== undefined && settings.turns && (
-            <button type="button" className="button" onClick={() => loseLife(game.active)}>
+            <button
+              type="button"
+              className="button"
+              onClick={() => loseLife(teamOf(game, game.active ?? 0))}
+            >
               <span>
                 {t.rivalsLose} {amount}
                 <small>{t.rivalsOf(seatName(game.counter, game.active, t))}</small>
@@ -267,6 +274,25 @@ export function MenuSheet({
       </section>
       <section>
         <h3>
+          <Layers aria-hidden="true" />
+          {t.format}
+        </h3>
+        <div className="chips" role="group" aria-label={t.format}>
+          {FORMATS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === format}
+              onClick={() => option !== format && restart(formatDefaults(option, players))}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+        <p className="hint">{t.formatHints[format]}</p>
+      </section>
+      <section>
+        <h3>
           <Users aria-hidden="true" />
           {t.players}
         </h3>
@@ -276,7 +302,9 @@ export function MenuSheet({
               key={option}
               type="button"
               aria-pressed={option === players}
-              onClick={() => option !== players && restart({ players: option, startingLife })}
+              onClick={() =>
+                option !== players && restart({ players: option, startingLife, format })
+              }
             >
               {option}
             </button>
@@ -292,7 +320,9 @@ export function MenuSheet({
               key={life}
               type="button"
               aria-pressed={life === startingLife}
-              onClick={() => life !== startingLife && restart({ players, startingLife: life })}
+              onClick={() =>
+                life !== startingLife && restart({ players, startingLife: life, format })
+              }
             >
               {life}
             </button>
@@ -477,7 +507,7 @@ export function MenuSheet({
           text={t.newGameText}
           action={t.newGameConfirm}
           onCancel={() => setPending(undefined)}
-          onConfirm={() => onRestart(pending.players, pending.startingLife)}
+          onConfirm={() => onRestart(pending)}
         />
       )}
     </Sheet>

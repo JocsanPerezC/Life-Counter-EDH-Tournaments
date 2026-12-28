@@ -38,13 +38,13 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            // El arte de los comandantes elegidos sigue a la vista sin conexión.
+            // El arte de los comandantes y de las cartas de cada modo sigue a la vista sin conexión.
             urlPattern: ({ url }) =>
               url.origin === 'https://cards.scryfall.io' && url.pathname.startsWith('/art_crop/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'commander-art',
-              expiration: { maxEntries: 60 },
+              expiration: { maxEntries: 240 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

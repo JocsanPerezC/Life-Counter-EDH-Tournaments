@@ -17,7 +17,7 @@ type RawFace = {
   image_uris?: { art_crop?: string; small?: string; normal?: string };
   artist?: string;
 };
-type RawCard = RawFace & {
+export type RawCard = RawFace & {
   id: string;
   name: string;
   card_faces?: RawFace[];
@@ -61,16 +61,37 @@ async function read<T>(path: string, signal?: AbortSignal): Promise<T[]> {
   if (!response.ok) throw new Error('scryfall');
   return ((await response.json()) as { data?: T[] }).data ?? [];
 }
+/** Todas las páginas de una búsqueda, con la pausa que pide Scryfall entre una y otra. */
+export async function searchAll(query: string): Promise<RawCard[]> {
+  const cards: RawCard[] = [];
+  let url: string | undefined =
+    `https://api.scryfall.com/cards/search?${new URLSearchParams({ q: query })}`;
+  while (url) {
+    const response: Response = await fetch(url);
+    if (!response.ok) throw new Error('scryfall');
+    const page = (await response.json()) as { data?: RawCard[]; next_page?: string };
+    cards.push(...(page.data ?? []));
+    url = page.next_page;
+    if (url) await new Promise((resolve) => setTimeout(resolve, 120));
+  }
+  return cards;
+}
 const search = (query: string, signal?: AbortSignal) =>
   read<RawCard>(`/cards/search?${new URLSearchParams({ q: query, order: 'edhrec' })}`, signal);
 const exactly = (name: string) => `!"${name.replaceAll('"', '')}"`;
 
 /** El arte de un comandante del que solo se sabe el nombre. */
 export const findCommander = async (name: string): Promise<Commander | undefined> =>
-  (await searchCommanders(exactly(name)))[0];
+  (await searchLeaders(exactly(name)))[0];
 
-export async function searchCommanders(query: string, signal?: AbortSignal): Promise<Commander[]> {
-  const found = await search(`${query} is:commander`, signal);
+export const searchCommanders = (query: string, signal?: AbortSignal) =>
+  searchLeaders(`${query} is:commander`, signal);
+/** En Oathbreaker, en vez de un comandante hay un planeswalker. */
+export const searchOathbreakers = (query: string, signal?: AbortSignal) =>
+  searchLeaders(`${query} is:oathbreaker`, signal);
+
+async function searchLeaders(query: string, signal?: AbortSignal): Promise<Commander[]> {
+  const found = await search(query, signal);
   return found.slice(0, 6).map((card) => {
     const face = card.image_uris ? card : card.card_faces?.[0];
     const artist = face?.artist ?? card.artist;
@@ -83,7 +104,8 @@ export async function searchCommanders(query: string, signal?: AbortSignal): Pro
 }
 
 /** Las caras con texto propio; una carta normal es su única cara. */
-const facesOf = (card: RawCard): RawFace[] => (card.card_faces?.length ? card.card_faces : [card]);
+export const facesOf = (card: RawCard): RawFace[] =>
+  card.card_faces?.length ? card.card_faces : [card];
 
 function printedName(card: RawCard) {
   const names = facesOf(card).map((face) => face.printed_name ?? '');

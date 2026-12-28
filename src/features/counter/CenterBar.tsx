@@ -1,6 +1,7 @@
 import {
   Crown,
   Droplets,
+  Handshake,
   History,
   Menu,
   Moon,
@@ -26,6 +27,7 @@ export function CenterBar({
   gridRow,
   busy,
   ended,
+  starter,
   onUndo,
   onClock,
   onExpire,
@@ -41,8 +43,10 @@ export function CenterBar({
   settings: Settings;
   gridRow: number;
   busy: boolean;
-  /** Queda una sola persona: en vez de turnos ofrece cerrar la partida. */
-  ended: boolean;
+  /** Ya no queda duda de cómo terminó: en vez de turnos ofrece cerrar la partida. */
+  ended?: 'win' | 'draw';
+  /** Quien empieza, si el formato ya lo dice. */
+  starter?: string;
   onUndo: () => void;
   onClock: () => void;
   /** Se acabó el tiempo de la mesa. */
@@ -80,8 +84,8 @@ export function CenterBar({
       </button>
       {ended && (
         <button type="button" className="is-wide is-winner" onClick={onFinish}>
-          <Trophy aria-hidden="true" />
-          {t.finishGame}
+          {ended === 'draw' ? <Handshake aria-hidden="true" /> : <Trophy aria-hidden="true" />}
+          {ended === 'draw' ? t.finishDraw : t.finishGame}
         </button>
       )}
       {!ended && !turns && clock && (
@@ -104,7 +108,7 @@ export function CenterBar({
       {!ended && turns && game.active === undefined && (
         <button type="button" className="is-wide is-primary" disabled={busy} onClick={onStart}>
           <Crown aria-hidden="true" />
-          {t.start}
+          {starter === undefined ? t.start : t.starts(starter)}
         </button>
       )}
       {!ended && turns && game.active !== undefined && (

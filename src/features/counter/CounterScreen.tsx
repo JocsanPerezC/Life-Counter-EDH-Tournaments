@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { archiveGame, knownPeople, survivor } from '@/domain/archive';
+import { archiveGame, knownPeople, outcome } from '@/domain/archive';
 import {
+  activeSeats,
   giveTurn,
   hasStarted,
   leaveTournament,
@@ -11,13 +12,15 @@ import {
   restartGame,
   restoreGame,
   rewindTo,
+  setArchenemy,
+  swapSeats,
   toggleClock,
   undo,
   type Game,
 } from '@/domain/game';
 import { placeSeats, rowCount, turnOrder } from '@/domain/layouts';
 import { EMPTY_POOL } from '@/domain/mana';
-import { changeLife, freshCounter, swapPeople, type CounterState } from '@/domain/lifeCounter';
+import { changeLife, freshCounter, type CounterState } from '@/domain/lifeCounter';
 import {
   buildSummary,
   gameResult,
@@ -45,6 +48,11 @@ import { GamesSheet } from '@/features/games/GamesSheet';
 import { ReportSheet } from '@/features/games/ReportSheet';
 import { useArchive } from '@/features/games/useArchive';
 import { useReports } from '@/features/games/useReports';
+import { BountySheet } from '@/features/modes/BountySheet';
+import { ModeStrip } from '@/features/modes/ModeStrip';
+import { PlaneSheet } from '@/features/modes/PlaneSheet';
+import { SchemeSheet } from '@/features/modes/SchemeSheet';
+import { useMode } from '@/features/modes/useMode';
 import { useTexts } from '@/i18n';
 import { useFacing, useWakeLock, vibrate } from '@/lib/device';
 import type { Settings } from '@/lib/settings';
@@ -88,10 +96,16 @@ export function CounterScreen({
   const [pool, setPool] = useState(EMPTY_POOL);
   useEffect(() => writeStored(GAME_KEY, game), [game]);
 
-  const { counter, layout } = game;
+  const { counter, layout, setup, mode } = game;
+  const table = useMode(game, setGame, settings.language === 'es');
   const places = placeSeats(counter.players, layout);
   const rows = rowCount(places);
   const barAfter = Math.ceil(rows / 2);
+  // La franja del formato va justo antes de la barra del centro.
+  const strip = setup && mode ? 1 : 0;
+  const playing = activeSeats(game);
+  const ending = outcome(game);
+  const villain = setup?.villain;
   const tap = (milliseconds = 8) => {
     if (settings.vibration) vibrate(milliseconds);
   };
@@ -145,9 +159,27 @@ export function CounterScreen({
     const now = Date.now();
     setGame((current) => giveTurn(current, seat, now));
   };
+  /** Las hojas de la mesa miran a quien juega el turno, o a quien tiene el teléfono. */
+  const tableRotation = () =>
+    facing() ?? (game.active === undefined ? 0 : places[game.active].rotation);
+  const openMode = (fresh?: boolean) =>
+    open({ kind: 'mode', rotation: tableRotation(), ...(fresh ? { fresh } : {}) });
+  const rollPlanar = () => {
+    tap(20);
+    table.roll();
+  };
   const chooseFirst = () => {
     close();
     setAnnouncement('');
+    // En Archenemy empieza el villano; si falta elegirlo, primero eso.
+    if (setup?.kind === 'archenemy') {
+      if (villain === undefined) openMode();
+      else {
+        turnTo(villain);
+        setAnnouncement(t.starts(seatName(counter, villain, t)));
+      }
+      return;
+    }
     const order = turnOrder(counter.players, layout);
     const chosen = random(counter.players) - 1;
     spin(order, chosen, () => {
@@ -164,9 +196,9 @@ export function CounterScreen({
         {announcement}
       </p>
       <div
-        className={`board${dealing ? ' is-dealing' : ''}`}
+        className={`board${dealing ? ' is-dealing' : ''}${strip ? ' has-mode' : ''}${strip && rows > 2 ? ' is-tight' : ''}`}
         style={{
-          gridTemplateRows: `repeat(${barAfter}, minmax(0, 1fr)) auto${
+          gridTemplateRows: `repeat(${barAfter}, minmax(0, 1fr))${strip ? ' auto' : ''} auto${
             rows > barAfter ? ` repeat(${rows - barAfter}, minmax(0, 1fr))` : ''
           }`,
         }}
@@ -178,11 +210,12 @@ export function CounterScreen({
             name={seatName(counter, index, t)}
             seat={seat}
             place={places[index]}
-            gridRow={places[index].row + (places[index].row > barAfter ? 1 : 0)}
+            gridRow={places[index].row + (places[index].row > barAfter ? 1 + strip : 0)}
             compact={places[index].wide && rows >= 4}
             monarch={counter.monarch === index}
             initiative={counter.initiative === index}
-            active={settings.turns && !spinning && game.active === index}
+            villain={villain === index}
+            active={settings.turns && !spinning && playing.includes(index)}
             highlighted={highlighted === index}
             clock={
               settings.turns &&
@@ -193,6 +226,8 @@ export function CounterScreen({
                   index={index}
                   settings={settings}
                   onExpire={() => {
+                    // Un equipo tiene un solo tiempo: que avise una vez.
+                    if (playing[0] !== index) return;
                     if (settings.vibration) vibrate([250, 120, 250]);
                     setAnnouncement(t.timeUp(seatName(counter, index, t)));
                   }}
@@ -208,6 +243,28 @@ export function CounterScreen({
             }
           />
         ))}
+        {setup && mode && (
+          <ModeStrip
+            game={game}
+            setup={setup}
+            play={mode}
+            table={table}
+            turns={settings.turns}
+            gridRow={barAfter + 1}
+            thin={rows > 2}
+            busy={spinning}
+            onOpen={() => openMode()}
+            onRoll={() => {
+              rollPlanar();
+              openMode(true);
+            }}
+            onReveal={() => {
+              tap(20);
+              table.reveal();
+              openMode();
+            }}
+          />
+        )}
         <CenterBar
           game={game}
           settings={settings}
@@ -215,9 +272,10 @@ export function CounterScreen({
             if (settings.vibration) vibrate([250, 120, 250]);
             setAnnouncement(t.tableTimeUp);
           }}
-          gridRow={barAfter + 1}
+          gridRow={barAfter + 1 + strip}
           busy={spinning}
-          ended={survivor(game) !== undefined}
+          ended={ending && (ending === 'draw' ? 'draw' : 'win')}
+          starter={villain === undefined ? undefined : seatName(counter, villain, t)}
           onFinish={() => open({ kind: 'finish' })}
           onUndo={() => {
             tap();
@@ -238,12 +296,7 @@ export function CounterScreen({
           onHistory={() => open({ kind: 'history' })}
           onMenu={() => open({ kind: 'menu' })}
           pool={pool}
-          onMana={() =>
-            open({
-              kind: 'mana',
-              rotation: facing() ?? (game.active === undefined ? 0 : places[game.active].rotation),
-            })
-          }
+          onMana={() => open({ kind: 'mana', rotation: tableRotation() })}
         />
       </div>
       {celebrating !== undefined && <Celebration text={celebrating} onEnd={endCelebration} />}
@@ -252,6 +305,7 @@ export function CounterScreen({
         <SeatSheet
           index={sheet.index}
           counter={counter}
+          format={game.format}
           rotation={sheet.rotation}
           freeMulligan={settings.freeMulligan}
           account={accountStore.account}
@@ -260,16 +314,13 @@ export function CounterScreen({
             hasStarted(game)
               ? undefined
               : (other) => {
-                  jump((current) => ({
-                    ...current,
-                    counter: swapPeople(current.counter, sheet.index, other),
-                  }));
+                  jump((current) => swapSeats(current, sheet.index, other));
                   close();
                 }
           }
           onPlay={change}
           onGiveTurn={
-            settings.turns && game.active !== sheet.index
+            settings.turns && !playing.includes(sheet.index)
               ? () => {
                   turnTo(sheet.index);
                   close();
@@ -291,13 +342,57 @@ export function CounterScreen({
           onClose={close}
         />
       )}
+      {sheet?.kind === 'mode' && setup?.kind === 'planechase' && mode && (
+        <PlaneSheet
+          setup={setup}
+          play={mode}
+          table={table}
+          turns={settings.turns}
+          fresh={sheet.fresh === true}
+          rotation={sheet.rotation}
+          onRoll={rollPlanar}
+          onClose={close}
+        />
+      )}
+      {sheet?.kind === 'mode' && setup?.kind === 'archenemy' && mode && (
+        <SchemeSheet
+          game={game}
+          setup={setup}
+          play={mode}
+          table={table}
+          turns={settings.turns}
+          rotation={sheet.rotation}
+          onVillain={(next, shared) =>
+            jump((current) =>
+              setArchenemy(hasStarted(current) ? restartGame(current) : current, next, shared),
+            )
+          }
+          onClose={close}
+        />
+      )}
+      {sheet?.kind === 'mode' && setup?.kind === 'bounty' && mode && (
+        <BountySheet
+          game={game}
+          setup={setup}
+          play={mode}
+          table={table}
+          turns={settings.turns}
+          rotation={sheet.rotation}
+          onCollect={(seat, name) => {
+            tap(60);
+            table.collect(seat, name);
+            close();
+          }}
+          onClose={close}
+        />
+      )}
       {sheet?.kind === 'menu' && (
         <MenuSheet
           game={game}
           settings={settings}
           onPlay={change}
-          onRestart={(players, startingLife) => {
-            jump((current) => restartGame(current, players, startingLife), true);
+          onRestart={({ players, startingLife, format }) => {
+            jump((current) => restartGame(current, players, startingLife, format), true);
             close();
           }}
           onLayout={(next) => setGame((current) => ({ ...current, layout: next }))}
@@ -313,6 +408,7 @@ export function CounterScreen({
       {sheet?.kind === 'history' && (
         <HistorySheet
           game={game}
+          cardName={table.nameOf}
           onUndo={() => {
             const now = Date.now();
             jump((current) => undo(current, now));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { archiveGame, tally, winnersOf } from '@/domain/archive';
+import { winnerCounts } from '@/domain/formats';
 import {
   giveTurn,
   leaveTournament,
@@ -28,7 +29,6 @@ import {
   seatTournament,
   toggleWinner,
   unofficialReason,
-  winnerCounts,
   type ResultDraft,
   type TournamentDetail,
 } from '@/domain/tournament';

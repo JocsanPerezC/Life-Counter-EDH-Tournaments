@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { elapsedAt, seatTime, type Game } from '@/domain/game';
+import { activeSeats, elapsedAt, seatTime, type Game } from '@/domain/game';
 import { formatClock } from '@/features/counter/seats';
 import { useNow } from '@/features/counter/useNow';
 import type { Settings } from '@/lib/settings';
@@ -41,7 +41,7 @@ type Props = { game: Game; settings: Settings; onExpire: () => void };
 
 /** Tiempo de un jugador. */
 export function SeatClock({ game, index, settings, onExpire }: Props & { index: number }) {
-  const active = game.active === index;
+  const active = activeSeats(game).includes(index);
   const running = active && game.clock.since !== undefined;
   const now = useNow(running, game.clock);
   // Por turno, solo tiene sentido el de quien está jugando.

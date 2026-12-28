@@ -215,12 +215,17 @@ export function changeLife(state: CounterState, index: number, delta: number): C
   return updateSeat(state, index, (seat) => ({ ...seat, life: seat.life + delta }));
 }
 
-/** Todos los asientos en juego, menos `except`, pierden la misma vida. */
-export function everyoneLoses(state: CounterState, amount: number, except?: number): CounterState {
+/** Todos los asientos en juego, menos los de `except`, pierden la misma vida. */
+export function everyoneLoses(
+  state: CounterState,
+  amount: number,
+  except?: number | number[],
+): CounterState {
+  const spared = [except ?? []].flat();
   return {
     ...state,
     seats: state.seats.map((seat, index) =>
-      index === except || outReason(seat) ? seat : { ...seat, life: seat.life - amount },
+      spared.includes(index) || outReason(seat) ? seat : { ...seat, life: seat.life - amount },
     ),
   };
 }

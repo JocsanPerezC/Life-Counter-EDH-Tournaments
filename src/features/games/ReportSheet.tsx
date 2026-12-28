@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { CircleAlert, CircleCheck, RefreshCw, Send } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
+import { winnerCounts } from '@/domain/formats';
 import type { TableReport } from '@/domain/report';
-import { isComplete, winnerCounts, type ResultDraft } from '@/domain/tournament';
+import { isComplete, type ResultDraft } from '@/domain/tournament';
 import { ResultFields } from '@/features/games/ResultFields';
 import { useTexts } from '@/i18n';
 
@@ -73,6 +74,7 @@ export function ReportSheet({
       {open && (
         <ResultFields
           names={seats.map(({ name }) => name)}
+          format={table.format}
           rules={table}
           draft={draft}
           onChange={setDraft}

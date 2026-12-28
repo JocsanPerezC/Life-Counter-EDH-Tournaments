@@ -1,7 +1,8 @@
 import { Droplet, Handshake } from 'lucide-react';
 import { Stepper } from '@/components/Stepper';
+import { winnerCounts } from '@/domain/formats';
 import type { TournamentRules } from '@/domain/official';
-import { maxKills, toggleWinner, winnerCounts, type ResultDraft } from '@/domain/tournament';
+import { maxKills, toggleWinner, type ResultDraft } from '@/domain/tournament';
 import { WIN_METHODS } from '@/domain/winMethods';
 import { SeatDot } from '@/features/counter/SeatDot';
 import { useTexts } from '@/i18n';
@@ -9,17 +10,19 @@ import { useTexts } from '@/i18n';
 /** Quién ganó y cómo. En una mesa de torneo pide además lo que ese torneo registra. */
 export function ResultFields({
   names,
+  format,
   rules,
   draft,
   onChange,
 }: {
   names: string[];
+  format: string;
   rules?: TournamentRules;
   draft: ResultDraft;
   onChange: (draft: ResultDraft) => void;
 }) {
   const t = useTexts();
-  const counts = winnerCounts(rules?.format, names.length);
+  const counts = winnerCounts(format, names.length);
   const { winners } = draft;
   const chosen = winners === 'draw' ? [] : winners;
   const methods = rules ? rules.winMethods : WIN_METHODS;

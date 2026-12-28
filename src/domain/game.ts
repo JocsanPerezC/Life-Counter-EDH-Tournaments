@@ -2,6 +2,7 @@
  * Partida en curso: la mesa, los turnos, el reloj y el historial que permite deshacer.
  * Lógica pura: la hora siempre llega como argumento.
  */
+import { knownFormat, startingLifeFor, type Format } from '@/domain/formats';
 import { layoutsFor, turnOrder, type Layout } from '@/domain/layouts';
 import {
   TAX_STEP,
@@ -9,8 +10,19 @@ import {
   identity,
   outReason,
   restoreCounter,
+  swapPeople,
   type CounterState,
 } from '@/domain/lifeCounter';
+import {
+  ARCHENEMY_LIFE,
+  newPlay,
+  newSetup,
+  restorePlay,
+  restoreSetup,
+  startTurn,
+  type ModePlay,
+  type ModeSetup,
+} from '@/domain/modes';
 import { restoreOfficial, type OfficialTable } from '@/domain/official';
 
 export type ChangeKind =
@@ -26,13 +38,21 @@ export type ChangeKind =
   | 'initiative'
   | 'blessing'
   | 'extra'
-  | 'daytime';
+  | 'daytime'
+  /** Vida del equipo en Archenemy, cuando la comparten. */
+  | 'team'
+  /** Lo que pasa con las cartas del centro; `name` dice cuál. */
+  | 'plane'
+  | 'roll'
+  | 'scheme'
+  | 'abandon'
+  | 'bounty';
 
 export interface Change {
-  /** Sin definir en lo que es de toda la mesa: el día y la noche. */
+  /** Sin definir en lo que es de toda la mesa, como el día y la noche. */
   seat?: number;
   kind: ChangeKind;
-  /** Nombre del contador propio. */
+  /** Nombre del contador propio o de la carta del centro. */
   name?: string;
   /** Asiento dueño del comandante que hizo el daño. */
   source?: number;
@@ -48,6 +68,8 @@ interface Moment {
   /** Vuelta de la mesa: sube cuando el turno regresa a quien empezó. */
   turn: number;
   active?: number;
+  /** Cómo van las cartas del centro, en los formatos que las usan. */
+  mode?: ModePlay;
 }
 
 /** Tiempo de cada asiento, medido sobre el reloj de la mesa: en pausa, nadie gasta. */
@@ -78,6 +100,9 @@ export interface Clock {
 
 export interface Game extends Moment, SeatTimes {
   layout: Layout;
+  format: Format;
+  /** Lo que el formato pone en el centro de la mesa, si pone algo. */
+  setup?: ModeSetup;
   clock: Clock;
   /** Quién jugó el primer turno. */
   first?: number;
@@ -94,17 +119,51 @@ const LOG_LIMIT = 300;
 /** Si la app se cerró más tiempo que esto, el reloj vuelve en pausa donde iba. */
 const STALE_CLOCK = 2 * 60 * 60 * 1000;
 
-export function newGame(counter: CounterState, layout: Layout = 'sides'): Game {
+/** Los asientos que juegan juntos: en Archenemy, todos menos el villano. */
+export function teamOf({ counter, setup }: Pick<Game, 'counter' | 'setup'>, seat: number) {
+  const villain = setup?.villain;
+  if (villain === undefined || seat === villain) return [seat];
+  return counter.seats.flatMap((_, index) => (index === villain ? [] : [index]));
+}
+/** Quiénes tienen el turno: el equipo que comparte la vida también lo juega junto. */
+export const activeSeats = (game: Game): number[] =>
+  game.active === undefined ? [] : game.setup?.shared ? teamOf(game, game.active) : [game.active];
+
+/** Vida con la que empieza un asiento: en Archenemy depende de quién es el villano. */
+export function initialLife({ counter, setup }: Pick<Game, 'counter' | 'setup'>, seat: number) {
+  const { startingLife } = counter;
+  if (setup?.villain === undefined) return startingLife;
+  return seat === setup.villain || setup.shared ? startingLife + ARCHENEMY_LIFE : startingLife;
+}
+
+const withInitialLives = (game: Game): Game => ({
+  ...game,
+  counter: {
+    ...game.counter,
+    seats: game.counter.seats.map((seat, index) => ({ ...seat, life: initialLife(game, index) })),
+  },
+});
+
+export function newGame(
+  counter: CounterState,
+  layout: Layout = 'sides',
+  format: Format = 'Commander',
+  before?: ModeSetup,
+): Game {
   const valid = layoutsFor(counter.players).includes(layout);
-  return {
+  const setup = newSetup(format, counter.players, before);
+  const game: Game = {
     counter,
     layout: valid ? layout : 'sides',
+    format,
+    ...(setup ? { setup, mode: newPlay(counter.players) } : {}),
     turn: 0,
     spent: counter.seats.map(() => 0),
     mark: 0,
     clock: { elapsed: 0 },
     log: [],
   };
+  return setup?.villain === undefined ? game : withInitialLives(game);
 }
 
 /** La misma mesa sin el torneo: nombres, comandantes y vidas quedan igual. */
@@ -118,20 +177,62 @@ export function leaveTournament({ tournament: _tournament, event: _event, ...gam
   return { ...game, counter: { ...game.counter, seats } };
 }
 
-/** Empieza de nuevo con la misma gente. Con otra cantidad de jugadores deja de ser la del torneo. */
+/**
+ * Empieza de nuevo con la misma gente. Con otra cantidad de jugadores o en otro formato deja de ser
+ * la del torneo.
+ */
 export function restartGame(
   game: Game,
   players = game.counter.players,
   startingLife = game.counter.startingLife,
+  format = game.format,
 ): Game {
-  const { counter, layout, tournament, event } =
-    players === game.counter.players ? game : leaveTournament(game);
+  const same = players === game.counter.players && format === game.format;
+  const { counter, layout, tournament, event, setup } = same ? game : leaveTournament(game);
   return {
-    ...newGame(freshCounter(players, startingLife, counter.seats.map(identity)), layout),
+    ...newGame(
+      freshCounter(players, startingLife, counter.seats.map(identity)),
+      layout,
+      format,
+      setup,
+    ),
     ...(event ? { event } : {}),
     ...(tournament ? { tournament } : {}),
   };
 }
+
+/** Con cuánta gente y cuánta vida se empieza en un formato: Dual Commander es de 2 o de 4. */
+export const formatDefaults = (format: Format, players: number) => ({
+  players: format === 'Dual Commander' && players !== 4 ? 2 : players,
+  startingLife: startingLifeFor(format),
+  format,
+});
+
+/** Dos personas cambian de lugar antes de empezar; quien es el villano lo sigue siendo. */
+export function swapSeats(game: Game, one: number, other: number): Game {
+  const { setup } = game;
+  const villain = setup?.villain === one ? other : setup?.villain === other ? one : setup?.villain;
+  return withInitialLives({
+    ...game,
+    counter: swapPeople(game.counter, one, other),
+    ...(setup ? { setup: { ...setup, ...(villain === undefined ? {} : { villain }) } } : {}),
+  });
+}
+
+/** Archenemy: elige quién juega contra todos y si el equipo comparte la vida. Es para empezar. */
+export function setArchenemy(game: Game, villain: number | undefined, shared: boolean): Game {
+  const { setup } = game;
+  if (setup?.kind !== 'archenemy') return game;
+  return withInitialLives({
+    ...game,
+    setup: { ...setup, shared, ...(villain === undefined ? {} : { villain }) },
+    log: [],
+  });
+}
+
+/** Pone en el centro el mazo ya barajado, la primera vez que se tienen las cartas. */
+export const dealMode = (game: Game, order: string[]): Game =>
+  game.setup && !game.setup.order.length ? { ...game, setup: { ...game.setup, order } } : game;
 
 /** Otra partida después de terminar: ya no es la del torneo. */
 export const rematch = (game: Game): Game => restartGame(leaveTournament(game));
@@ -139,7 +240,7 @@ export const rematch = (game: Game): Game => restartGame(leaveTournament(game));
 export const hasStarted = ({ log, turn, clock }: Game) =>
   log.length > 0 || turn > 0 || clock.since !== undefined || clock.elapsed > 0;
 
-function moment({ counter, turn, active }: Game): Moment {
+function moment({ counter, turn, active, mode }: Game): Moment {
   const seats = counter.seats.map(
     ({ name: _name, commander: _commander, player: _player, ...seat }) => {
       void _name;
@@ -148,7 +249,12 @@ function moment({ counter, turn, active }: Game): Moment {
       return seat;
     },
   );
-  return { counter: { ...counter, seats }, turn, ...(active === undefined ? {} : { active }) };
+  return {
+    counter: { ...counter, seats },
+    turn,
+    ...(active === undefined ? {} : { active }),
+    ...(mode ? { mode } : {}),
+  };
 }
 
 const DAYTIMES = [undefined, 'day', 'night'];
@@ -200,6 +306,43 @@ export function compare(before: CounterState, after: CounterState): Change[] {
   return changes;
 }
 
+/** Con vida compartida, lo que pierde o gana cualquiera del equipo le pasa a todo el equipo. */
+function shareLife({ setup }: Game, before: CounterState, after: CounterState): CounterState {
+  if (setup?.villain === undefined || !setup.shared) return after;
+  const { villain } = setup;
+  const total = after.seats.reduce(
+    (sum, seat, index) => (index === villain ? sum : sum + seat.life - before.seats[index].life),
+    0,
+  );
+  if (!total) return after;
+  return {
+    ...after,
+    seats: after.seats.map((seat, index) =>
+      index === villain ? seat : { ...seat, life: before.seats[index].life + total },
+    ),
+  };
+}
+
+/** Qué cambió, contando la vida del equipo una sola vez. */
+function changesIn({ setup }: Game, before: CounterState, after: CounterState): Change[] {
+  const changes = compare(before, after);
+  if (setup?.villain === undefined || !setup.shared) return changes;
+  const { villain } = setup;
+  const own = (change: Change) => change.seat !== undefined && change.seat !== villain;
+  const hero = villain === 0 ? 1 : 0;
+  const from = before.seats[hero].life;
+  const to = after.seats[hero].life;
+  const explained = changes.reduce(
+    (sum, change) => (own(change) && change.kind === 'commander' ? sum + change.delta : sum),
+    0,
+  );
+  const delta = to - from - explained;
+  return [
+    ...changes.filter((change) => !(own(change) && change.kind === 'life')),
+    ...(delta ? [{ kind: 'team' as const, delta, from, to }] : []),
+  ];
+}
+
 const signature = (changes: Change[]) =>
   changes
     .map(({ seat, kind, source, name }) => `${seat}:${kind}:${source ?? ''}:${name ?? ''}`)
@@ -225,8 +368,8 @@ export function play(
   change: (counter: CounterState) => CounterState,
   now: number,
 ): Game {
-  const counter = change(game.counter);
-  const changes = compare(game.counter, counter);
+  const counter = shareLife(game, game.counter, change(game.counter));
+  const changes = changesIn(game, game.counter, counter);
   if (!changes.length) return { ...game, counter };
   const last = game.log.at(-1);
   if (
@@ -234,7 +377,7 @@ export function play(
     now - last.at <= MERGE_WINDOW &&
     signature(last.changes) === signature(changes)
   ) {
-    const merged = compare(last.before.counter, counter);
+    const merged = changesIn(game, last.before.counter, counter);
     const rest = game.log.slice(0, -1);
     return {
       ...game,
@@ -244,6 +387,20 @@ export function play(
     };
   }
   return { ...game, counter, log: record(game, now, changes) };
+}
+
+/** Mueve las cartas del centro. Sin `note` no sale en el historial, pero también se deshace. */
+export function playMode(
+  game: Game,
+  change: (play: ModePlay, setup: ModeSetup) => ModePlay,
+  now: number,
+  note?: Pick<Change, 'kind'> & Partial<Change>,
+): Game {
+  if (!game.setup || !game.mode) return game;
+  const mode = change(game.mode, game.setup);
+  if (mode === game.mode) return game;
+  const changes = note ? [{ delta: 1, from: 0, to: 1, ...note }] : [];
+  return { ...game, mode, log: record(game, now, changes) };
 }
 
 /** Anota el tiempo de quien tenía el turno y empieza a contar el del siguiente. */
@@ -258,7 +415,7 @@ function settle(game: Game, now: number): SeatTimes {
 
 function restoreMoment(
   game: Game,
-  { before: { counter, turn, active }, times }: LogEntry,
+  { before: { counter, turn, active, mode }, times }: LogEntry,
   log: LogEntry[],
   now: number,
 ): Game {
@@ -283,6 +440,7 @@ function restoreMoment(
     turn,
     active,
     first,
+    ...(game.mode ? { mode: restorePlay(mode, counter.players) } : {}),
     log,
   };
 }
@@ -299,6 +457,9 @@ export function rewindTo(game: Game, id: number, now: number): Game {
   return index >= 0 && next ? restoreMoment(game, next, game.log.slice(0, index + 1), now) : game;
 }
 
+const modeTurn = ({ setup, mode }: Game, turn: number) =>
+  setup && mode ? { mode: startTurn(setup, mode, turn) } : {};
+
 /** Le da el turno a un asiento. La primera vez empieza la cuenta de turnos y el reloj. */
 export function giveTurn(game: Game, seat: number, now: number): Game {
   if (game.active === seat) return game;
@@ -308,6 +469,7 @@ export function giveTurn(game: Game, seat: number, now: number): Game {
     ...settle(game, now),
     active: seat,
     turn: first ? 1 : game.turn,
+    ...modeTurn(game, first ? 1 : game.turn),
     ...(first ? { first: seat } : {}),
     clock: first && game.clock.since === undefined ? resume(game.clock, now) : game.clock,
     log: record(game, now, []),
@@ -315,33 +477,45 @@ export function giveTurn(game: Game, seat: number, now: number): Game {
 }
 
 /**
- * Pasa al siguiente asiento en juego, en el sentido del reloj. La cuenta de turnos sube al completar
- * la vuelta, aunque quien empezó ya esté fuera.
+ * Pasa al siguiente asiento en juego, en el sentido del reloj; en Archenemy, del equipo al villano. La
+ * cuenta de turnos sube al completar la vuelta, aunque quien empezó ya esté fuera.
  */
 export function passTurn(game: Game, now: number): Game {
   if (game.active === undefined) return game;
   const order = turnOrder(game.counter.players, game.layout);
   const start = order.indexOf(game.active);
+  const shared = game.setup?.villain !== undefined && game.setup.shared;
+  const team = shared && game.active !== game.setup?.villain ? activeSeats(game) : [];
   const next = order
     .map((_, step) => order[(start + step + 1) % order.length])
-    .find((seat) => !outReason(game.counter.seats[seat]));
+    .find((seat) => !team.includes(seat) && !outReason(game.counter.seats[seat]));
   if (next === undefined) return game;
   const from = Math.max(0, order.indexOf(game.first ?? order[0]));
   const position = (seat: number) => (order.indexOf(seat) - from + order.length) % order.length;
-  const wraps = position(next) <= position(game.active);
+  const wraps = shared
+    ? teamOf(game, next).includes(game.first ?? next)
+    : position(next) <= position(game.active);
+  const turn = game.turn + (wraps ? 1 : 0);
   return {
     ...game,
     ...settle(game, now),
+    ...modeTurn(game, turn),
     active: next,
-    turn: game.turn + (wraps ? 1 : 0),
+    turn,
     log: record(game, now, []),
   };
 }
 
-/** Tiempo que ha usado un asiento: en toda la partida y en el turno que está jugando. */
+/**
+ * Tiempo que ha usado un asiento: en toda la partida y en el turno que está jugando. El equipo que
+ * juega su turno junto también gasta el mismo tiempo.
+ */
 export function seatTime(game: Game, seat: number, now: number) {
-  const turn = game.active === seat ? Math.max(0, elapsedAt(game.clock, now) - game.mark) : 0;
-  return { game: game.spent[seat] + turn, turn };
+  const seats = game.setup?.shared ? teamOf(game, seat) : [seat];
+  const turn = seats.includes(game.active ?? -1)
+    ? Math.max(0, elapsedAt(game.clock, now) - game.mark)
+    : 0;
+  return { game: seats.reduce((sum, index) => sum + game.spent[index], turn), turn };
 }
 
 export const elapsedAt = (clock: Clock, now: number) =>
@@ -359,7 +533,14 @@ export function restoreGame(saved: unknown, now: number): Game | undefined {
   const value = (saved ?? {}) as Partial<Game>;
   const counter = restoreCounter(value.counter);
   if (!counter) return undefined;
-  const base = newGame(counter, value.layout);
+  const format = knownFormat(value.format);
+  const setup = restoreSetup(value.setup, format, counter.players);
+  const base: Game = {
+    ...newGame(counter, value.layout, format),
+    // Las vidas guardadas mandan: no se vuelven a poner las del principio.
+    counter,
+    ...(setup ? { setup, mode: restorePlay(value.mode, counter.players) } : {}),
+  };
   const seatOf = (seat: unknown) =>
     isNumber(seat) && counter.seats[seat] !== undefined ? seat : undefined;
   const log = (Array.isArray(value.log) ? value.log : []) as LogEntry[];

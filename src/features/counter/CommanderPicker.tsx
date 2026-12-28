@@ -2,20 +2,26 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { Commander } from '@/domain/lifeCounter';
 import { useTexts } from '@/i18n';
-import { searchCommanders } from '@/lib/scryfall';
+import { searchCommanders, searchOathbreakers } from '@/lib/scryfall';
 import { useSearch } from '@/lib/useSearch';
 
 /** Elige el comandante de un asiento; su arte queda de fondo. */
 export function CommanderPicker({
   commander,
+  oathbreaker,
   onPick,
 }: {
   commander?: Commander;
+  /** En ese formato, en vez de un comandante se busca un planeswalker. */
+  oathbreaker: boolean;
   onPick: (commander: Commander | undefined) => void;
 }) {
   const t = useTexts();
   const [text, setText] = useState('');
-  const { found, failed, searching } = useSearch(text, searchCommanders);
+  const { found, failed, searching } = useSearch(
+    text,
+    oathbreaker ? searchOathbreakers : searchCommanders,
+  );
 
   if (commander)
     return (
@@ -39,7 +45,7 @@ export function CommanderPicker({
   return (
     <div className="field">
       <label>
-        <span>{t.commander}</span>
+        <span>{oathbreaker ? t.oathbreaker : t.commander}</span>
         <input
           type="search"
           value={text}

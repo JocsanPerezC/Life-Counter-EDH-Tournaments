@@ -3,6 +3,7 @@
  * que se manda con él. El resultado cuenta cuando lo confirma quien organiza.
  */
 import type { ArchivedGame, GameResult, Person } from '@/domain/archive';
+import { knownFormat, startingLifeFor } from '@/domain/formats';
 import { newGame, type Game } from '@/domain/game';
 import { PLAYER_OPTIONS, freshCounter, type SeatIdentity } from '@/domain/lifeCounter';
 import { readRules, text, type Row, type TournamentRules } from '@/domain/official';
@@ -114,8 +115,10 @@ export function seatTournament(
     ...(official ? { player: id } : {}),
   }));
   const { format, tracksKills, tracksFirstBlood, winMethods, name } = detail;
+  const known = knownFormat(format);
   return {
-    ...newGame(freshCounter(people.length, 40, seats), layout),
+    // Cada formato empieza con su vida y pone lo suyo en el centro.
+    ...newGame(freshCounter(people.length, startingLifeFor(known), seats), layout, known),
     ...(official
       ? {
           tournament: {
@@ -132,17 +135,6 @@ export function seatTournament(
         }
       : { event: name }),
   };
-}
-
-/**
- * Cuántas personas pueden ganar, igual que en EDH-Tournaments (src/domain/formats.ts): dos en una
- * mesa de 4 de Dual Commander, uno o todos menos uno en Archenemy, y uno en lo demás.
- */
-export function winnerCounts(format: string | undefined, players: number): number[] {
-  const name = format?.trim().toLowerCase();
-  if (name === 'dual commander' && players === 4) return [2];
-  if (name === 'archenemy' && players > 2) return [1, players - 1];
-  return [1];
 }
 
 /** Tocar a alguien lo suma o lo quita; si ya no cabe otro, empieza de nuevo con esa persona. */

@@ -48,6 +48,24 @@ export function survivor(game: Game): number | undefined {
   return alive.length === 1 ? alive[0] : undefined;
 }
 
+/**
+ * Cómo terminó, si ya no queda duda: gana el último en pie o, en Archenemy, el lado que queda. Con
+ * todos fuera es empate.
+ */
+export function outcome(game: Game): number[] | 'draw' | undefined {
+  const { counter, setup } = game;
+  const villain = setup?.villain;
+  const isOut = (seat: number) => outReason(counter.seats[seat]) !== undefined;
+  if (counter.seats.every((_, seat) => isOut(seat))) return 'draw';
+  if (villain === undefined) {
+    const last = survivor(game);
+    return last === undefined ? undefined : [last];
+  }
+  const heroes = counter.seats.flatMap((_, index) => (index === villain ? [] : [index]));
+  if (isOut(villain)) return heroes;
+  return heroes.every(isOut) ? [villain] : undefined;
+}
+
 /** Forma de victoria que sugieren las salidas; solo cuando no hay duda. */
 export function suggestMethod(game: Game): WinMethod | undefined {
   const reasons = new Set(
@@ -80,7 +98,7 @@ export function archiveGame(
   game: Game,
   { winners, method }: GameResult,
   now: number,
-  event = game.event,
+  event = game.event ?? (game.format === 'Commander' ? undefined : game.format),
 ): ArchivedGame {
   const { counter } = game;
   return {

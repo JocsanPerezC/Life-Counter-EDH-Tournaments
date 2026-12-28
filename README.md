@@ -21,6 +21,11 @@ Hermano de [EDH Tournaments](https://edh-tournaments.vercel.app). Funciona sin c
 - **Maná y storm** a un toque desde la mesa; se vacían solos al pasar el turno.
 - **Contadores propios** por jugador (tesoros, pistas o lo que haga falta), Bendición de la Ciudad, y día y noche.
 - **Buscador de cartas:** texto oficial, texto en español y aclaraciones de reglas (Scryfall, con conexión).
+- **Modos de juego**, los mismos formatos de EDH Tournaments: Commander, cEDH, Dual Commander, Archenemy, Oathbreaker, Planechase y Bounty. La mesa de un torneo toma el suyo sola.
+  - **Planechase:** el plano a la vista, el dado planar con lo que cuesta cada tirada, y viajar.
+  - **Archenemy:** un villano que revela un plan por turno, contra un equipo que comparte vida y turno (o cada quien con la suya).
+  - **Bounty:** desde el turno 3 hay una recompensa a la vista, que sube si nadie la cobra.
+  - Las cartas se bajan de Scryfall la primera vez que se elige el modo y quedan en el dispositivo; el arte necesita conexión la primera vez que se ve.
 - **Partidas guardadas:** quién ganó, cómo, cuánto duró, la gráfica de vidas y quién gana más, por persona y por comandante. Al guardar empieza la revancha.
 - **Cuenta opcional** de EDH Tournaments: usar tus mazos y sentar a tus amigos.
 - **Mesa de torneo:** elige a los inscritos que juegan contigo. Si son los de tu mesa, al terminar pide lo que lleva ese torneo (puntos, kills, primera sangre) y lo envía. Cuenta cuando quien organiza lo confirma en Rondas. Sin conexión, el envío espera en el celular.
@@ -53,6 +58,7 @@ GitHub lo compila y lo publica en ese mismo enlace con cada subida a `main`. Es 
 
 - `src/domain/`: reglas del contador, historial, turnos y acomodos. Lógica pura, sin pantalla.
 - `src/features/counter/`: la mesa y sus hojas.
+- `src/features/modes/`: la franja y las hojas de Planechase, Archenemy y Bounty.
 - `src/features/games/`: terminar la partida, enviar el resultado y las partidas guardadas.
 - `src/features/account/`: la cuenta y sus torneos.
 - `src/components/`: piezas compartidas.

@@ -592,3 +592,127 @@ describe('la cuenta de EDH-Tournaments', () => {
     expect(screen.getByRole('button', { name: 'Guardar y revancha' })).toBeInTheDocument();
   });
 });
+
+describe('los formatos', () => {
+  const card = (id: string, type: string, text: string, spanish?: string) => ({
+    id,
+    type,
+    text,
+    ...(spanish ? { spanish: { name: spanish, type, text: `Texto de ${spanish}` } } : {}),
+  });
+  const store = (mode: string, cards: unknown[]) =>
+    localStorage.setItem(`life-counter.cards.${mode}`, JSON.stringify({ at: Date.now(), cards }));
+  const choose = async (format: string) => {
+    render(<App />);
+    tap('Menú');
+    await act(async () => tap(format));
+  };
+  /** El primer número que pide la app sale en este orden; los demás, en 0. */
+  const luck = (...values: number[]) =>
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((list) => {
+      (list as Uint32Array)[0] = values.shift() ?? 0;
+      return list;
+    });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('si todos quedan fuera a la vez, propone el empate', () => {
+    render(<App />);
+    tap('Menú');
+    for (let step = 1; step < 40; step++) tap('Sumar a Cantidad');
+    tap(/^Todos pierden 40/);
+    tap('Terminar en empate');
+    expect(screen.getByRole('button', { name: 'Empate' })).toHaveAttribute('aria-pressed', 'true');
+    tap('Guardar y revancha');
+    expect(life('Jugador 1')).toBe('40');
+  });
+
+  it('Commander sigue sin franja, y los de 20 de vida no llevan daño de comandante', async () => {
+    await choose('Oathbreaker');
+    expect(document.querySelector('.mode')).toBeNull();
+    expect(life('Jugador 1')).toBe('20');
+    tap('Ficha de Jugador 1');
+    expect(screen.queryByText('Daño de comandante recibido')).toBeNull();
+    expect(screen.getByText('Hechizo insignia')).toBeInTheDocument();
+  });
+
+  it('en Planechase tira el dado, viaja y se puede deshacer', async () => {
+    store('planechase', [card('Akoum', 'Plane', 'a', 'Akoum uno'), card('Bant', 'Plane', 'b')]);
+    await choose('Planechase');
+    const strip = () => within(screen.getByRole('region', { name: 'Planechase' }));
+    const before = strip().getByText(/Akoum uno|Bant/).textContent;
+    luck(0);
+    tap(/^Tirar dado/);
+    expect(screen.getByText('Dejan este plano y van al siguiente.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Tirar otra vez/ })).toHaveTextContent(
+      'cuesta 1 de maná',
+    );
+    tap('Viajar');
+    tap('Cerrar');
+    const after = strip().getByText(/Akoum uno|Bant/).textContent;
+    expect(after).not.toBe(before);
+    tap('Menú');
+    tap('Historial');
+    expect(screen.getByText(`Viajaron a ${after}`)).toBeInTheDocument();
+    expect(screen.getByText('Dado planar: Viajar')).toBeInTheDocument();
+    tap('Cerrar');
+    tap('Deshacer');
+    expect(strip().getByText(/Akoum uno|Bant/).textContent).toBe(before);
+  });
+
+  it('en Archenemy se elige al villano, el equipo comparte la vida y ganan juntos', async () => {
+    store('archenemy', [card('Plot', 'Ongoing Scheme', 'x', 'Complot')]);
+    await choose('Archenemy');
+    tap('Elegir');
+    tap('Jugador 3');
+    tap('Listo');
+    expect([1, 2, 3, 4].map((seat) => life(`Jugador ${seat}`))).toEqual(['60', '60', '60', '60']);
+    tap('Empieza Jugador 3');
+    tap('Revelar plan');
+    expect(screen.getByText('Texto de Complot')).toBeInTheDocument();
+    tap('Quitar Complot');
+    tap('Listo');
+    tap('Restar vida a Jugador 1');
+    expect([1, 2, 3, 4].map((seat) => life(`Jugador ${seat}`))).toEqual(['59', '59', '60', '59']);
+    tap('Pasar turno');
+    expect(screen.getAllByText('Tu turno')).toHaveLength(3);
+    // El reloj del equipo corre igual para los tres.
+    await act(() => new Promise((done) => setTimeout(done, 1300)));
+    for (const seat of [1, 2, 4])
+      expect(screen.getByRole('region', { name: `Jugador ${seat}` })).toHaveTextContent('00:01');
+    tap('Menú');
+    for (let step = 1; step < 60; step++) tap('Sumar a Cantidad');
+    tap(/^Cada rival pierde/);
+    expect([1, 3].map((seat) => life(`Jugador ${seat}`))).toEqual(['59', '0']);
+    tap('Terminar partida');
+    expect(
+      [1, 2, 3, 4].map((seat) =>
+        screen.getByRole('button', { name: `Jugador ${seat}` }).getAttribute('aria-pressed'),
+      ),
+    ).toEqual(['true', 'true', 'false', 'true']);
+  });
+
+  it('en Bounty la recompensa sale en el turno 3 y la cobra quien juega', async () => {
+    store('bounty', [card('Sleepy Sovka', 'Card', 'x'), card('The Outsider', 'Card', 'x')]);
+    await choose('Bounty');
+    tap('¿Quién empieza?');
+    expect(screen.getByText('Sin recompensa por ahora')).toBeInTheDocument();
+    for (let pass = 0; pass < 9; pass++) tap('Pasar turno');
+    expect(screen.getByText('Se busca · paga 2 Tesoros')).toBeInTheDocument();
+    tap('Cobrar');
+    tap(/la cobró$/);
+    expect(screen.getByText('Sin recompensa por ahora')).toBeInTheDocument();
+    tap('Deshacer');
+    expect(screen.getByText('Se busca · paga 2 Tesoros')).toBeInTheDocument();
+  });
+
+  it('sin conexión avisa y deja reintentar, sin frenar la partida', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
+    await choose('Planechase');
+    expect(screen.getByText('No se pudieron bajar las cartas')).toBeInTheDocument();
+    tap('Restar vida a Jugador 1');
+    expect(life('Jugador 1')).toBe('39');
+    store('planechase', [card('Akoum', 'Plane', 'a')]);
+    await act(async () => tap('Reintentar'));
+    expect(screen.getByText('Akoum')).toBeInTheDocument();
+  });
+});

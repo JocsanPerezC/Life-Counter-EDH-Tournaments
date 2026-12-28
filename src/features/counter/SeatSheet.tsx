@@ -14,6 +14,7 @@ import {
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
 import type { Person } from '@/domain/archive';
+import { hasCommanderDamage, type Format } from '@/domain/formats';
 import {
   COMMANDER_DAMAGE_LIMIT,
   SEAT_NAME_LIMIT,
@@ -45,6 +46,7 @@ const COMMANDERS = [0, 1] as const;
 export function SeatSheet({
   index,
   counter,
+  format,
   rotation,
   freeMulligan,
   account,
@@ -56,6 +58,7 @@ export function SeatSheet({
 }: {
   index: number;
   counter: CounterState;
+  format: Format;
   rotation: number;
   /** El primer mulligan no quita carta. */
   freeMulligan: boolean;
@@ -78,6 +81,8 @@ export function SeatSheet({
     counter.seats.every(({ life }) => life === counter.startingLife),
   );
   const out = outReason(seat);
+  // En Oathbreaker, el planeswalker y su hechizo insignia llevan cada uno su impuesto.
+  const oathbreaker = format === 'Oathbreaker';
   const rivals = counter.seats.map((_, rival) => rival).filter((rival) => rival !== index);
   const seatPerson = ({ name, commander }: Person) => {
     setDraft(name);
@@ -122,41 +127,43 @@ export function SeatSheet({
       }
     >
       {opening && mulligans}
-      <section>
-        <h3>{t.damageTaken}</h3>
-        {rivals.map((rival) =>
-          COMMANDERS.filter((number) => number === 0 || counter.seats[rival].partner).map(
-            (number) => {
-              const value = seat.damage[rival][number];
-              return (
-                <div key={`${rival}-${number}`}>
-                  <Stepper
-                    label={seatName(counter, rival, t)}
-                    detail={
-                      counter.seats[rival].partner ? t.commanderNumber(number + 1) : undefined
-                    }
-                    icon={<SeatDot index={rival} />}
-                    value={value}
-                    onChange={(delta) =>
-                      onPlay((state) => changeCommanderDamage(state, index, rival, number, delta))
-                    }
-                  />
-                  {value > 0 && (
-                    <p className="damage-left">
-                      <span
-                        style={{
-                          width: `${Math.min(100, (value / COMMANDER_DAMAGE_LIMIT) * 100)}%`,
-                        }}
-                      />
-                      {t.damageLeft(COMMANDER_DAMAGE_LIMIT - value)}
-                    </p>
-                  )}
-                </div>
-              );
-            },
-          ),
-        )}
-      </section>
+      {hasCommanderDamage(format) && (
+        <section>
+          <h3>{t.damageTaken}</h3>
+          {rivals.map((rival) =>
+            COMMANDERS.filter((number) => number === 0 || counter.seats[rival].partner).map(
+              (number) => {
+                const value = seat.damage[rival][number];
+                return (
+                  <div key={`${rival}-${number}`}>
+                    <Stepper
+                      label={seatName(counter, rival, t)}
+                      detail={
+                        counter.seats[rival].partner ? t.commanderNumber(number + 1) : undefined
+                      }
+                      icon={<SeatDot index={rival} />}
+                      value={value}
+                      onChange={(delta) =>
+                        onPlay((state) => changeCommanderDamage(state, index, rival, number, delta))
+                      }
+                    />
+                    {value > 0 && (
+                      <p className="damage-left">
+                        <span
+                          style={{
+                            width: `${Math.min(100, (value / COMMANDER_DAMAGE_LIMIT) * 100)}%`,
+                          }}
+                        />
+                        {t.damageLeft(COMMANDER_DAMAGE_LIMIT - value)}
+                      </p>
+                    )}
+                  </div>
+                );
+              },
+            ),
+          )}
+        </section>
+      )}
       <section>
         <h3>{t.counters}</h3>
         <Stepper
@@ -165,17 +172,25 @@ export function SeatSheet({
           value={seat.poison}
           onChange={(delta) => onPlay((state) => changeCount(state, index, 'poison', delta))}
         />
-        {COMMANDERS.filter((number) => number === 0 || seat.partner).map((number) => (
-          <Stepper
-            key={number}
-            label={t.tax}
-            detail={seat.partner ? t.commanderNumber(number + 1) : undefined}
-            icon={<Gem aria-hidden="true" />}
-            value={seat.casts[number]}
-            display={seat.casts[number] ? `+${seat.casts[number] * TAX_STEP}` : '0'}
-            onChange={(delta) => onPlay((state) => changeCasts(state, index, number, delta))}
-          />
-        ))}
+        {COMMANDERS.filter((number) => number === 0 || seat.partner || oathbreaker).map(
+          (number) => (
+            <Stepper
+              key={number}
+              label={t.tax}
+              detail={
+                oathbreaker
+                  ? [t.oathbreaker, t.signatureSpell][number]
+                  : seat.partner
+                    ? t.commanderNumber(number + 1)
+                    : undefined
+              }
+              icon={<Gem aria-hidden="true" />}
+              value={seat.casts[number]}
+              display={seat.casts[number] ? `+${seat.casts[number] * TAX_STEP}` : '0'}
+              onChange={(delta) => onPlay((state) => changeCasts(state, index, number, delta))}
+            />
+          ),
+        )}
         <Stepper
           label={t.energy}
           icon={<Zap aria-hidden="true" />}
@@ -242,7 +257,7 @@ export function SeatSheet({
             </div>
           </>
         )}
-        <h3>{t.commander}</h3>
+        <h3>{oathbreaker ? t.oathbreaker : t.commander}</h3>
         {/* En la mesa oficial, el nombre es el de la inscripción. */}
         {seat.player ? (
           <p className="hint">{t.officialSeat}</p>
@@ -266,20 +281,23 @@ export function SeatSheet({
         )}
         <CommanderPicker
           commander={seat.commander}
+          oathbreaker={oathbreaker}
           onPick={(commander) => onPlay((state) => setCommander(state, index, commander))}
         />
-        <label className="switch">
-          <span>{t.partner}</span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={seat.partner}
-            onChange={(event) => {
-              const { checked } = event.target;
-              onPlay((state) => setPartner(state, index, checked));
-            }}
-          />
-        </label>
+        {!oathbreaker && (
+          <label className="switch">
+            <span>{t.partner}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={seat.partner}
+              onChange={(event) => {
+                const { checked } = event.target;
+                onPlay((state) => setPartner(state, index, checked));
+              }}
+            />
+          </label>
+        )}
       </section>
     </Sheet>
   );
