@@ -36,6 +36,8 @@ export interface Commander {
 }
 
 export interface SeatState {
+  /** Veces que cambió la mano antes de empezar. */
+  mulligans: number;
   /** Nombre que eligió la mesa; sin definir, se muestra «Jugador N». */
   name?: string;
   commander?: Commander;
@@ -96,6 +98,7 @@ export function freshCounter(
     seats: Array.from({ length: players }, (_, index) => ({
       partner: false,
       ...(people[index] as SeatIdentity | undefined),
+      mulligans: 0,
       life: startingLife,
       poison: 0,
       energy: 0,
@@ -154,6 +157,7 @@ export function restoreCounter(saved: unknown): CounterState | undefined {
       ...(commander ? { commander } : {}),
       partner: seat.partner === true,
       life: isInteger(seat.life) ? seat.life : startingLife,
+      mulligans: count(seat.mulligans),
       poison: count(seat.poison),
       energy: count(seat.energy),
       experience: count(seat.experience),
@@ -217,7 +221,7 @@ export function everyoneLoses(state: CounterState, amount: number, except?: numb
 export function changeCount(
   state: CounterState,
   index: number,
-  kind: 'poison' | 'energy' | 'experience' | 'rad',
+  kind: 'mulligans' | 'poison' | 'energy' | 'experience' | 'rad',
   delta: number,
 ): CounterState {
   return updateSeat(state, index, (seat) => ({
@@ -225,6 +229,12 @@ export function changeCount(
     [kind]: Math.max(0, seat[kind] + delta),
   }));
 }
+
+const HAND_SIZE = 7;
+
+/** Cartas con las que empieza quien hizo esos mulligans; en mesas de 3 o más, el primero es gratis. */
+export const openingHand = (mulligans: number, players: number) =>
+  Math.max(0, HAND_SIZE - Math.max(0, mulligans - (players > 2 ? 1 : 0)));
 
 /** Suma o resta a un contador propio; si no existe y suma, lo agrega. */
 export function changeExtra(

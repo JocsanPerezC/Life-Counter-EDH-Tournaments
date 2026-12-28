@@ -14,6 +14,7 @@ Hermano de [EDH Tournaments](https://edh-tournaments.vercel.app). Funciona sin c
 
 - **Mesa:** cada asiento mira a su jugador. Un toque suma o resta 1; mantener presionado va de 10 en 10.
 - **Ficha de cada jugador:** daño de comandante por rival (también con dos comandantes), veneno, impuesto, energía, experiencia, radiación, monarca e iniciativa. El arte del comandante, desde Scryfall, queda de fondo.
+- **Mulligans** por jugador: dice con cuántas cartas se empieza y cuenta que el primero es gratis entre 3 o más.
 - **Historial:** cada cambio queda anotado por turno; se puede deshacer el último o volver a un momento anterior.
 - **Turnos y tiempo**, cada uno con su interruptor: el turno sube al completar la vuelta y salta a quien ya quedó fuera. Cada jugador tiene su cronómetro o temporizador, por partida o por turno, igual para todos.
 - **Menú:** restar vida a todos a la vez, dados, moneda, quién empieza, vida inicial y acomodo de la mesa.

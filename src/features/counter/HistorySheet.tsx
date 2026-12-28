@@ -24,7 +24,7 @@ function groupByTurn(log: LogEntry[]) {
 
 /** Bajar vida o sumar veneno es malo para quien lo recibe. */
 const isGood = ({ kind, delta }: Change) =>
-  kind === 'poison' || kind === 'tax' ? delta < 0 : delta > 0;
+  ['poison', 'tax', 'mulligans'].includes(kind) ? delta < 0 : delta > 0;
 
 export function HistorySheet({
   game,

@@ -23,6 +23,7 @@ describe('lifeCounter', () => {
     expect(state.seats).toHaveLength(4);
     expect(state.seats[0]).toEqual({
       life: 40,
+      mulligans: 0,
       poison: 0,
       energy: 0,
       experience: 0,

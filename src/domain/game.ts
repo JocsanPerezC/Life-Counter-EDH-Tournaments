@@ -14,6 +14,7 @@ import {
 
 export type ChangeKind =
   | 'life'
+  | 'mulligans'
   | 'commander'
   | 'poison'
   | 'energy'
@@ -152,6 +153,7 @@ export function compare(before: CounterState, after: CounterState): Change[] {
       if (from !== to) changes.push({ seat: index, kind, delta: to - from, from, to });
     };
     add('life', old.life + explained, seat.life);
+    add('mulligans', old.mulligans ?? 0, seat.mulligans);
     for (const kind of ['poison', 'energy', 'experience', 'rad'] as const)
       add(kind, old[kind], seat[kind]);
     const tax = (casts: [number, number]) => (casts[0] + casts[1]) * TAX_STEP;
@@ -245,6 +247,7 @@ function restoreMoment(
   const seats = counter.seats.map((seat, index) => ({
     ...seat,
     // Una entrada guardada con una versión vieja no los trae.
+    mulligans: seat.mulligans ?? 0,
     extras: seat.extras ?? [],
     blessing: seat.blessing ?? false,
     ...identity(game.counter.seats[index]),

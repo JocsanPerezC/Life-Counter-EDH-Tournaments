@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { CounterScreen } from '@/features/counter/CounterScreen';
 import { LANGUAGES, TextsContext } from '@/i18n';
 import { SETTINGS_KEY, loadSettings } from '@/lib/settings';
@@ -13,7 +14,9 @@ export function App() {
   }, [settings]);
   return (
     <TextsContext value={LANGUAGES[settings.language].texts}>
-      <CounterScreen settings={settings} onSettings={setSettings} />
+      <ErrorBoundary>
+        <CounterScreen settings={settings} onSettings={setSettings} />
+      </ErrorBoundary>
     </TextsContext>
   );
 }

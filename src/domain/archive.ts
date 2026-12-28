@@ -18,6 +18,8 @@ export interface ArchivedPlayer {
   name?: string;
   commander?: Commander;
   life: number;
+  /** Sin definir si se quedó con la primera mano. */
+  mulligans?: number;
   out?: OutReason;
   /** Tiempo que usó en sus turnos, si se llevaron. */
   time?: number;
@@ -95,6 +97,7 @@ export function archiveGame(
         ...(seat.name ? { name: seat.name } : {}),
         ...(seat.commander ? { commander: seat.commander } : {}),
         life: seat.life,
+        ...(seat.mulligans ? { mulligans: seat.mulligans } : {}),
         ...(out ? { out } : {}),
         ...(game.turn > 0 ? { time: seatTime(game, index, now).game } : {}),
       };

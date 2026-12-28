@@ -223,5 +223,15 @@ export const en: Texts = {
   rulings: 'Rulings',
   noRulings: 'This card has no rulings.',
   backToSearch: 'Back to search',
+  mulligans: 'Mulligans',
+  mulliganCount: (count: number) => (count === 1 ? '1 mulligan' : `${count} mulligans`),
+  openingHand: (cards: number) => (cards === 1 ? 'Keeps 1 card' : `Keeps ${cards} cards`),
+  mulliganHint: (free: boolean) =>
+    free
+      ? 'With 3 or more players the first one is free. After that, one card fewer each time.'
+      : 'With 2 players, each mulligan is one card fewer.',
+  crashTitle: 'Something went wrong',
+  crashText: 'Your game is saved on this device.',
+  crashAction: 'Back to the table',
   cardSource: 'Data from Scryfall. Cards © Wizards of the Coast.',
 };

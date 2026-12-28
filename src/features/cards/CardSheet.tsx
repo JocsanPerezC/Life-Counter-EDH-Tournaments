@@ -18,7 +18,9 @@ export function CardSheet({ spanish, onClose }: { spanish: boolean; onClose: () 
   );
   const { found, failed, searching } = useSearch(text, search);
   // Al abrir se puede escribir de una vez; al volver de una carta, el teclado no tapa la lista.
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
 
   if (card)
     return (

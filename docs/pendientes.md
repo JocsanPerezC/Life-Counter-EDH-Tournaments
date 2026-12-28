@@ -10,6 +10,6 @@
 - [x] Turnos por vuelta, tiempo por jugador, dados en 3D, maná y storm.
 - [x] Contadores propios, Bendición de la Ciudad, día y noche, y buscador de cartas.
 - [ ] Publicar la versión web y enlazar la descarga desde `/contador` de EDH-Tournaments.
-- [ ] Cada jugador conecta su asiento con un QR desde su celular.
-- [ ] Mesa en vivo: enviar el resultado al torneo; el organizador lo confirma.
+- [ ] Elegir a los jugadores del torneo, enviar el resultado para que lo confirme el organizador y guardar la partida en sus estadísticas (etapa 1 del [plan](plan-torneo-y-qr.md)).
+- [ ] Cada jugador conecta su asiento con un QR desde su celular (etapa 2 del mismo plan).
 - [ ] Play Store (llave propia) y, después, App Store.

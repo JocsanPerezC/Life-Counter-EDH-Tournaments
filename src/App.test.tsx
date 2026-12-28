@@ -53,6 +53,55 @@ describe('la mesa', () => {
     expect(life('Jugador 1')).toBe('40');
   });
 
+  it('la vida y el cambio reciente pueden valer lo mismo', () => {
+    vi.useFakeTimers();
+    render(<App />);
+    const minus = () => tap('Restar vida a Jugador 2');
+    for (let step = 0; step < 40; step++) minus();
+    act(() => vi.advanceTimersByTime(2000));
+    minus();
+    minus();
+    const seat = screen.getByRole('region', { name: 'Jugador 2' });
+    expect(seat.querySelectorAll('.seat__life > *')).toHaveLength(2);
+    act(() => vi.advanceTimersByTime(2000));
+    expect(seat.querySelector('.seat__life')).toHaveTextContent(/^-2$/);
+  });
+
+  it('se puede lanzar un dado tras otro', () => {
+    // En los navegadores nuevos, scrollIntoView devuelve una promesa.
+    const scroll = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(() => Promise.resolve() as unknown as undefined);
+    render(<App />);
+    tap('Menú');
+    tap('Dado de 20');
+    tap('Dado de 6');
+    tap('Moneda');
+    tap('Cerrar');
+    scroll.mockRestore();
+    expect(life('Jugador 1')).toBe('40');
+  });
+
+  it('al salir el teclado la ficha se endereza, y vuelve a su lado al cerrarlo', () => {
+    const view = Object.assign(new EventTarget(), { width: 360, height: 800 });
+    vi.stubGlobal('visualViewport', view);
+    const resize = (height: number) =>
+      act(() => {
+        view.height = height;
+        view.dispatchEvent(new Event('resize'));
+      });
+    render(<App />);
+    tap('Ficha de Jugador 1');
+    const face = () => document.querySelector<HTMLElement>('.sheet__face');
+    expect(face()?.style.rotate).toBe('90deg');
+    screen.getByLabelText('Nombre').focus();
+    resize(500);
+    expect(face()?.style.rotate).toBe('0deg');
+    expect(face()).not.toHaveClass('is-sideways');
+    resize(800);
+    expect(face()?.style.rotate).toBe('90deg');
+  });
+
   it('mantener presionado va de 10 en 10', () => {
     vi.useFakeTimers();
     render(<App />);
@@ -233,6 +282,17 @@ describe('la mesa', () => {
     tap('Restar a Zombis');
     tap('Quitar Zombis');
     expect(screen.queryByText('Zombis')).toBeNull();
+  });
+
+  it('cuenta los mulligans y dice con cuántas cartas se empieza', () => {
+    render(<App />);
+    tap('Ficha de Jugador 1');
+    for (const cards of [7, 7]) tap(`Sumar a Mulligans, Empieza con ${cards} cartas`);
+    expect(screen.getByLabelText('Mulligans, Empieza con 6 cartas')).toHaveTextContent('2');
+    tap('Cerrar');
+    tap('Menú');
+    tap('Historial');
+    expect(screen.getByText('Mulligans')).toBeInTheDocument();
   });
 
   it('marca si es de día o de noche y lo anota', () => {

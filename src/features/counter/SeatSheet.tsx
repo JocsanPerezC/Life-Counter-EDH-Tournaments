@@ -7,6 +7,7 @@ import {
   Landmark,
   Radiation,
   ArrowRight,
+  RefreshCw,
   Sparkles,
   Zap,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import {
   changeCasts,
   changeCommanderDamage,
   changeCount,
+  openingHand,
   outReason,
   renameSeat,
   setCommander,
@@ -68,6 +70,10 @@ export function SeatSheet({
   const seat = counter.seats[index];
   // Borrador propio: el nombre se guarda sin espacios al final, pero se pueden escribir.
   const [draft, setDraft] = useState(seat.name ?? '');
+  // Los mulligans van arriba al empezar y bajan cuando ya hubo golpes; no se mueven con la hoja abierta.
+  const [opening] = useState(() =>
+    counter.seats.every(({ life }) => life === counter.startingLife),
+  );
   const out = outReason(seat);
   const rivals = counter.seats.map((_, rival) => rival).filter((rival) => rival !== index);
   const seatPerson = ({ name, commander }: Person) => {
@@ -86,6 +92,18 @@ export function SeatSheet({
         () => undefined,
       );
   };
+  const mulligans = (
+    <section>
+      <Stepper
+        label={t.mulligans}
+        detail={t.openingHand(openingHand(seat.mulligans, counter.players))}
+        icon={<RefreshCw aria-hidden="true" />}
+        value={seat.mulligans}
+        onChange={(delta) => onPlay((state) => changeCount(state, index, 'mulligans', delta))}
+      />
+      <p className="hint">{t.mulliganHint(counter.players > 2)}</p>
+    </section>
+  );
   return (
     <Sheet
       title={seatName(counter, index, t)}
@@ -101,6 +119,7 @@ export function SeatSheet({
         )
       }
     >
+      {opening && mulligans}
       <section>
         <h3>{t.damageTaken}</h3>
         {rivals.map((rival) =>
@@ -198,6 +217,7 @@ export function SeatSheet({
         </div>
       </section>
       <ExtraCounters index={index} counter={counter} onPlay={onPlay} />
+      {!opening && mulligans}
       <section>
         <PeoplePicker
           account={account}

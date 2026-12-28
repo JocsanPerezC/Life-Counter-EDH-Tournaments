@@ -139,7 +139,10 @@ export function Seat({
       label: extraName(extra, t),
       value: String(value),
     })),
-  ].filter((mark) => mark.on);
+  ]
+    // La clave lleva el lugar: un contador propio puede llamarse igual que otro de la lista.
+    .map((mark, position) => ({ ...mark, key: `${position}-${mark.value}` }))
+    .filter((mark) => mark.on);
 
   const classes = [
     'seat',
@@ -203,15 +206,16 @@ export function Seat({
           {seat.commander && (
             <span className="seat__commander">{shortCommander(seat.commander.name)}</span>
           )}
+          {/* Claves con prefijo: la vida y el cambio reciente pueden valer lo mismo (−1 y −1). */}
           <div className="seat__life" aria-live="polite">
             <strong
-              key={seat.life}
+              key={`life-${seat.life}`}
               className={shown.step ? (shown.step > 0 ? 'is-up' : 'is-down') : undefined}
             >
               {seat.life}
             </strong>
             {recent !== 0 && (
-              <em key={recent} aria-hidden="true">
+              <em key={`recent-${recent}`} aria-hidden="true">
                 {recent > 0 ? `+${recent}` : `−${-recent}`}
               </em>
             )}
@@ -225,10 +229,7 @@ export function Seat({
             )}
             {!out &&
               marks.map((mark) => (
-                <li
-                  key={`${mark.label}-${mark.value}`}
-                  aria-label={`${mark.label} ${mark.value}`.trim()}
-                >
+                <li key={mark.key} aria-label={`${mark.label} ${mark.value}`.trim()}>
                   {mark.icon}
                   {mark.value}
                 </li>

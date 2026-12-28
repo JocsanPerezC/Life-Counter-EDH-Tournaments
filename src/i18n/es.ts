@@ -227,6 +227,17 @@ export const es = {
   rulings: 'Aclaraciones de reglas',
   noRulings: 'Esta carta no tiene aclaraciones.',
   backToSearch: 'Volver a la búsqueda',
+  mulligans: 'Mulligans',
+  mulliganCount: (count: number) => (count === 1 ? '1 mulligan' : `${count} mulligans`),
+  openingHand: (cards: number) =>
+    cards === 1 ? 'Empieza con 1 carta' : `Empieza con ${cards} cartas`,
+  mulliganHint: (free: boolean): string =>
+    free
+      ? 'Entre 3 o más, el primero es gratis. Después, una carta menos por cada uno.'
+      : 'Entre 2, cada mulligan es una carta menos.',
+  crashTitle: 'Algo falló',
+  crashText: 'Tu partida está guardada en este dispositivo.',
+  crashAction: 'Volver a la mesa',
   cardSource: 'Datos de Scryfall. Cartas © Wizards of the Coast.',
 };
 

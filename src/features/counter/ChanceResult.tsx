@@ -41,7 +41,10 @@ export function ChanceResult({ result }: { result: Throw }) {
   const [land] = useState(() => () => setLanded(true));
   // El menú es largo: que el lanzamiento no quede fuera de la vista.
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView?.({ block: 'center' }), []);
+  useEffect(() => {
+    // Con llaves: en los navegadores nuevos devuelve una promesa y React la tomaría por la limpieza.
+    void box.current?.scrollIntoView?.({ block: 'center' });
+  }, []);
   const isDie = 'sides' in result;
   const label = isDie ? t.die(result.sides) : t.coin;
   const value = isDie ? String(result.value) : result.heads ? t.heads : t.tails;

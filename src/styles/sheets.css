@@ -609,3 +609,21 @@
 .pip.is-G {
   background: #bfe6c9;
 }
+
+/* Aviso cuando algo falla. */
+.crash {
+  display: grid;
+  min-height: 100dvh;
+  align-content: center;
+  justify-items: center;
+  padding: 1.5rem;
+  text-align: center;
+}
+.crash h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+.crash p {
+  margin: 0.4rem 0 1.2rem;
+  color: var(--ink-soft);
+}

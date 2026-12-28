@@ -13,8 +13,10 @@ import {
 import { giveTurn, newGame, passTurn, play, undo, type Game } from '@/domain/game';
 import {
   changeCommanderDamage,
+  changeCount,
   changeLife,
   freshCounter,
+  openingHand,
   renameSeat,
   setCommander,
 } from '@/domain/lifeCounter';
@@ -64,6 +66,17 @@ describe('partidas guardadas', () => {
     expect(saved.players[0].time).toBe(85_000);
     expect(archiveGame(game, { method: 'combo' }, 0).method).toBeUndefined();
     expect(restoreArchive(JSON.parse(JSON.stringify([saved, { id: 3 }, null])))).toEqual([saved]);
+  });
+
+  it('los mulligans quedan en la partida guardada y se pueden deshacer', () => {
+    const before = people(['Ana', 'Luis', 'Sofi']);
+    const game = play(before, (counter) => changeCount(counter, 1, 'mulligans', 2), 0);
+    expect(game.log[0].changes).toEqual([{ seat: 1, kind: 'mulligans', delta: 2, from: 0, to: 2 }]);
+    const { players } = archiveGame(game, { winner: 1 }, 0);
+    expect(players.map(({ mulligans }) => mulligans)).toEqual([undefined, 2, undefined]);
+    expect(undo(game, 1).counter.seats[1].mulligans).toBe(0);
+    expect([0, 1, 2, 3, 12].map((count) => openingHand(count, 4))).toEqual([7, 7, 6, 5, 0]);
+    expect(openingHand(1, 2)).toBe(6);
   });
 
   it('quién empezó se olvida al deshacer el primer turno', () => {
