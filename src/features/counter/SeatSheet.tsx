@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Biohazard, Castle, Crown, Gem, Radiation, ArrowRight, Sparkles, Zap } from 'lucide-react';
+import {
+  Biohazard,
+  Castle,
+  Crown,
+  Gem,
+  Landmark,
+  Radiation,
+  ArrowRight,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
 import type { Person } from '@/domain/archive';
@@ -14,10 +24,12 @@ import {
   renameSeat,
   setCommander,
   setPartner,
+  toggleBlessing,
   toggleHolder,
   type CounterState,
 } from '@/domain/lifeCounter';
 import { CommanderPicker } from '@/features/counter/CommanderPicker';
+import { ExtraCounters } from '@/features/counter/ExtraCounters';
 import { PeoplePicker } from '@/features/counter/PeoplePicker';
 import { SeatDot } from '@/features/counter/SeatDot';
 import { seatName } from '@/features/counter/seats';
@@ -174,8 +186,18 @@ export function SeatSheet({
               {t[token]}
             </button>
           ))}
+          <button
+            type="button"
+            className="button is-full"
+            aria-pressed={seat.blessing}
+            onClick={() => onPlay((state) => toggleBlessing(state, index))}
+          >
+            <Landmark aria-hidden="true" />
+            {t.blessing}
+          </button>
         </div>
       </section>
+      <ExtraCounters index={index} counter={counter} onPlay={onPlay} />
       <section>
         <PeoplePicker
           account={account}

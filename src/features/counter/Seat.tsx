@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Crown,
   Gem,
+  Landmark,
   Radiation,
   Skull,
   Sparkles,
@@ -20,7 +21,8 @@ import {
 } from 'lucide-react';
 import type { SeatPlace } from '@/domain/layouts';
 import { TAX_STEP, highestCommanderDamage, outReason, type SeatState } from '@/domain/lifeCounter';
-import { SEAT_COLORS, shortCommander } from '@/features/counter/seats';
+import { ExtraIcon } from '@/features/counter/ExtraIcon';
+import { SEAT_COLORS, extraName, shortCommander } from '@/features/counter/seats';
 import { useTexts } from '@/i18n';
 
 const HOLD_DELAY = 450;
@@ -119,6 +121,7 @@ export function Seat({
   const marks = [
     { on: monarch, icon: <Crown />, label: t.monarch, value: '' },
     { on: initiative, icon: <Castle />, label: t.initiative, value: '' },
+    { on: seat.blessing, icon: <Landmark />, label: t.blessing, value: '' },
     { on: damage > 0, icon: <Swords />, label: t.highestDamage, value: String(damage) },
     { on: seat.poison > 0, icon: <Biohazard />, label: t.poison, value: String(seat.poison) },
     { on: tax > 0, icon: <Gem />, label: t.tax, value: `+${tax}` },
@@ -130,6 +133,12 @@ export function Seat({
       value: String(seat.experience),
     },
     { on: seat.rad > 0, icon: <Radiation />, label: t.rad, value: String(seat.rad) },
+    ...seat.extras.map(({ name: extra, value }) => ({
+      on: value > 0,
+      icon: <ExtraIcon name={extra} />,
+      label: extraName(extra, t),
+      value: String(value),
+    })),
   ].filter((mark) => mark.on);
 
   const classes = [

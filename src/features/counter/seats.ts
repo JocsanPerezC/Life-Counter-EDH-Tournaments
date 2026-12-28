@@ -12,6 +12,10 @@ export const seatName = (counter: CounterState, index: number, t: Texts) =>
 /** Nombre corto del comandante: sin el título ni la otra cara de la carta. */
 export const shortCommander = (name: string) => name.split(' // ')[0].split(',')[0];
 
+/** Nombre de un contador propio: traducido si es de los que ofrece la app. */
+export const extraName = (name: string, t: Texts) =>
+  (t.extras as Record<string, string | undefined>)[name] ?? name;
+
 export function formatClock(milliseconds: number) {
   const total = Math.floor(milliseconds / 1000);
   const two = (value: number) => String(value).padStart(2, '0');

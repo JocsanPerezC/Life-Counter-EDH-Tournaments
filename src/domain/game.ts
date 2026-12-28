@@ -21,15 +21,21 @@ export type ChangeKind =
   | 'rad'
   | 'tax'
   | 'monarch'
-  | 'initiative';
+  | 'initiative'
+  | 'blessing'
+  | 'extra'
+  | 'daytime';
 
 export interface Change {
-  seat: number;
+  /** Sin definir en lo que es de toda la mesa: el día y la noche. */
+  seat?: number;
   kind: ChangeKind;
+  /** Nombre del contador propio. */
+  name?: string;
   /** Asiento dueño del comandante que hizo el daño. */
   source?: number;
   delta: number;
-  /** Valor antes y después; en el daño de comandante, la vida. */
+  /** Valor antes y después; en el daño de comandante, la vida; 1 es de día y 2 de noche. */
   from: number;
   to: number;
 }
@@ -121,6 +127,8 @@ function moment({ counter, turn, active }: Game): Moment {
   return { counter: { ...counter, seats }, turn, ...(active === undefined ? {} : { active }) };
 }
 
+const DAYTIMES = [undefined, 'day', 'night'];
+
 /** Qué cambió entre dos estados de la misma mesa. */
 export function compare(before: CounterState, after: CounterState): Change[] {
   const changes: Change[] = [];
@@ -150,13 +158,26 @@ export function compare(before: CounterState, after: CounterState): Change[] {
     add('tax', tax(old.casts), tax(seat.casts));
     for (const kind of ['monarch', 'initiative'] as const)
       add(kind, Number(before[kind] === index), Number(after[kind] === index));
+    add('blessing', Number(old.blessing ?? false), Number(seat.blessing));
+    // Las partidas guardadas con una versión vieja no traen contadores propios.
+    const extras = [old.extras ?? [], seat.extras];
+    for (const name of new Set(extras.flat().map((extra) => extra.name))) {
+      const [from, to] = extras.map(
+        (list) => list.find((extra) => extra.name === name)?.value ?? 0,
+      );
+      if (from !== to)
+        changes.push({ seat: index, kind: 'extra', name, delta: to - from, from, to });
+    }
   });
+  const from = DAYTIMES.indexOf(before.daytime);
+  const to = DAYTIMES.indexOf(after.daytime);
+  if (from !== to) changes.push({ kind: 'daytime', delta: to - from, from, to });
   return changes;
 }
 
 const signature = (changes: Change[]) =>
   changes
-    .map(({ seat, kind, source }) => `${seat}:${kind}:${source ?? ''}`)
+    .map(({ seat, kind, source, name }) => `${seat}:${kind}:${source ?? ''}:${name ?? ''}`)
     .sort()
     .join('|');
 
@@ -223,6 +244,9 @@ function restoreMoment(
     : settle(game, now);
   const seats = counter.seats.map((seat, index) => ({
     ...seat,
+    // Una entrada guardada con una versión vieja no los trae.
+    extras: seat.extras ?? [],
+    blessing: seat.blessing ?? false,
     ...identity(game.counter.seats[index]),
   }));
   const first = turn === 0 ? undefined : game.first;

@@ -5,6 +5,7 @@ import {
   HeartMinus,
   History,
   RotateCcw,
+  Search,
   Trophy,
   ChevronRight,
   Swords,
@@ -20,6 +21,7 @@ import {
   MAX_STARTING_LIFE,
   PLAYER_OPTIONS,
   everyoneLoses,
+  setDaytime,
   type CounterState,
 } from '@/domain/lifeCounter';
 import { ChanceResult, type Throw } from '@/features/counter/ChanceResult';
@@ -78,7 +80,7 @@ export function MenuSheet({
   onLayout: (layout: Layout) => void;
   onSettings: (settings: Settings) => void;
   onChooseFirst: () => void;
-  onOpen: (sheet: 'history' | 'finish' | 'games' | 'account') => void;
+  onOpen: (sheet: 'history' | 'finish' | 'games' | 'account' | 'cards') => void;
   onClose: () => void;
 }) {
   const t = useTexts();
@@ -148,6 +150,10 @@ export function MenuSheet({
       <section>
         <h3>{t.gameSection}</h3>
         <div className="grid-2">
+          <button type="button" className="button is-full" onClick={() => onOpen('cards')}>
+            <Search aria-hidden="true" />
+            {t.findCard}
+          </button>
           <button type="button" className="button" onClick={() => onOpen('history')}>
             <History aria-hidden="true" />
             {t.history}
@@ -210,6 +216,22 @@ export function MenuSheet({
             {t.start}
           </button>
         </div>
+      </section>
+      <section>
+        <h3>{t.daytime}</h3>
+        <div className="segments" role="group" aria-label={t.daytime}>
+          {([undefined, 'day', 'night'] as const).map((daytime) => (
+            <button
+              key={daytime ?? 'none'}
+              type="button"
+              aria-pressed={daytime === game.counter.daytime}
+              onClick={() => onPlay((counter) => setDaytime(counter, daytime))}
+            >
+              {t.daytimes[daytime ?? 'none']}
+            </button>
+          ))}
+        </div>
+        {game.counter.daytime && <p className="hint">{t.daytimeHints[game.counter.daytime]}</p>}
       </section>
       <section>
         <h3>{t.players}</h3>

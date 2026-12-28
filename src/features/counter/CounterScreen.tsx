@@ -19,6 +19,7 @@ import { changeLife, freshCounter, swapPeople, type CounterState } from '@/domai
 import type { TournamentTable } from '@/domain/tournament';
 import { AccountSheet } from '@/features/account/AccountSheet';
 import { useAccount } from '@/features/account/useAccount';
+import { CardSheet } from '@/features/cards/CardSheet';
 import { CenterBar } from '@/features/counter/CenterBar';
 import { random } from '@/features/counter/chance';
 import { HistorySheet } from '@/features/counter/HistorySheet';
@@ -121,7 +122,7 @@ export function CounterScreen({
   };
 
   return (
-    <main className="counter">
+    <main className={`counter${counter.daytime ? ` is-${counter.daytime}` : ''}`}>
       <h1 className="sr-only">Life Counter EDH Tournaments</h1>
       <p className="sr-only" role="status">
         {announcement}
@@ -283,6 +284,9 @@ export function CounterScreen({
           }}
           onClose={close}
         />
+      )}
+      {sheet?.kind === 'cards' && (
+        <CardSheet spanish={settings.language === 'es'} onClose={close} />
       )}
       {sheet?.kind === 'finish' && <FinishSheet game={game} onSave={finish} onClose={close} />}
       {sheet?.kind === 'games' && (

@@ -1,6 +1,6 @@
 /**
  * Estado del contador de vidas de Commander: vida, veneno, impuesto y daño de comandante de cada
- * asiento, y quién tiene el monarca y la iniciativa. Lógica pura: la pantalla solo la muestra.
+ * asiento, sus contadores propios, quién tiene el monarca y si es de día o de noche. Lógica pura: la pantalla solo la muestra.
  */
 
 export const PLAYER_OPTIONS = [2, 3, 4, 5, 6] as const;
@@ -14,6 +14,18 @@ export const TAX_STEP = 2;
 export const MAX_STARTING_LIFE = 999;
 /** Largo máximo del nombre de un asiento: tiene que caber en la pastilla del asiento. */
 export const SEAT_NAME_LIMIT = 20;
+
+/** Contadores propios que se ofrecen de una vez; cada jugador puede escribir otros. */
+export const EXTRA_PRESETS = ['treasure', 'clue', 'food', 'blood', 'creature'] as const;
+export const EXTRA_LIMIT = 8;
+export const EXTRA_NAME_LIMIT = 14;
+
+/** Contador que agregó un jugador. `name` es uno de EXTRA_PRESETS o lo que escribió. */
+export interface Extra {
+  name: string;
+  value: number;
+}
+export type Daytime = 'day' | 'night';
 
 export interface Commander {
   name: string;
@@ -33,6 +45,9 @@ export interface SeatState {
   experience: number;
   /** Radiación (rad). */
   rad: number;
+  extras: Extra[];
+  /** Bendición de la Ciudad: varios pueden tenerla. */
+  blessing: boolean;
   /** Dos comandantes (compañeros o trasfondo): daño e impuesto van por separado. */
   partner: boolean;
   /** Veces que se lanzó cada comandante desde la zona de mando: [principal, compañero]. */
@@ -49,6 +64,8 @@ export interface CounterState {
   monarch?: number;
   /** Asiento con la iniciativa, si alguien la tiene. */
   initiative?: number;
+  /** Sin definir mientras ninguna carta lo use. */
+  daytime?: Daytime;
 }
 
 export type OutReason = 'life' | 'poison' | 'commander';
@@ -84,6 +101,8 @@ export function freshCounter(
       energy: 0,
       experience: 0,
       rad: 0,
+      extras: [],
+      blessing: false,
       casts: [0, 0],
       damage: Array.from({ length: players }, () => [0, 0] as [number, number]),
     })),
@@ -108,6 +127,16 @@ function restoreCommander(value: unknown): Commander | undefined {
   };
 }
 
+function restoreExtras(value: unknown): Extra[] {
+  const extras: Extra[] = [];
+  for (const raw of Array.isArray(value) ? value : []) {
+    const name = typeof raw?.name === 'string' ? raw.name.trim().slice(0, EXTRA_NAME_LIMIT) : '';
+    if (name && extras.length < EXTRA_LIMIT && !extras.some((extra) => extra.name === name))
+      extras.push({ name, value: count(raw.value) });
+  }
+  return extras;
+}
+
 /** Lee una mesa guardada y descarta lo que no tenga la forma esperada. */
 export function restoreCounter(saved: unknown): CounterState | undefined {
   if (!saved || typeof saved !== 'object') return undefined;
@@ -129,6 +158,8 @@ export function restoreCounter(saved: unknown): CounterState | undefined {
       energy: count(seat.energy),
       experience: count(seat.experience),
       rad: count(seat.rad),
+      extras: restoreExtras(seat.extras),
+      blessing: seat.blessing === true,
       casts: pair(seat.casts),
       damage: Array.from({ length: total }, (_, from) => pair(seat.damage?.[from])),
     };
@@ -141,6 +172,7 @@ export function restoreCounter(saved: unknown): CounterState | undefined {
     seats,
     monarch: holder(value.monarch),
     initiative: holder(value.initiative),
+    ...(value.daytime === 'day' || value.daytime === 'night' ? { daytime: value.daytime } : {}),
   };
 }
 
@@ -193,6 +225,42 @@ export function changeCount(
     [kind]: Math.max(0, seat[kind] + delta),
   }));
 }
+
+/** Suma o resta a un contador propio; si no existe y suma, lo agrega. */
+export function changeExtra(
+  state: CounterState,
+  index: number,
+  name: string,
+  delta: number,
+): CounterState {
+  const clean = name.trim().slice(0, EXTRA_NAME_LIMIT);
+  const same = (extra: Extra) => extra.name.toLowerCase() === clean.toLowerCase();
+  return updateSeat(state, index, (seat) => {
+    if (seat.extras.some(same))
+      return {
+        ...seat,
+        extras: seat.extras.map((extra) =>
+          same(extra) ? { ...extra, value: Math.max(0, extra.value + delta) } : extra,
+        ),
+      };
+    if (!clean || delta <= 0 || seat.extras.length >= EXTRA_LIMIT) return seat;
+    return { ...seat, extras: [...seat.extras, { name: clean, value: delta }] };
+  });
+}
+
+export const removeExtra = (state: CounterState, index: number, name: string): CounterState =>
+  updateSeat(state, index, (seat) => ({
+    ...seat,
+    extras: seat.extras.filter((extra) => extra.name !== name),
+  }));
+
+export const toggleBlessing = (state: CounterState, index: number): CounterState =>
+  updateSeat(state, index, (seat) => ({ ...seat, blessing: !seat.blessing }));
+
+export const setDaytime = (state: CounterState, daytime?: Daytime): CounterState => ({
+  ...state,
+  daytime,
+});
 
 export function setCommander(
   state: CounterState,

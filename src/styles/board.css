@@ -332,7 +332,7 @@
   gap: 0;
   line-height: 1.15;
 }
-.center-bar button.is-mana {
+.center-bar button.has-badge {
   position: relative;
 }
 .center-bar small {
@@ -346,4 +346,27 @@
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.center-bar small svg {
+  display: block;
+  width: 0.95rem;
+  height: 1.15rem;
+}
+.extra-short {
+  font-size: 0.85em;
+  text-decoration: none;
+}
+
+/* De día o de noche, la mesa cambia de color. */
+.counter {
+  transition: background 600ms ease;
+}
+.counter.is-day {
+  background: #ffe9a8;
+}
+.counter.is-night {
+  background: #1d2347;
+}
+.counter.is-night .center-bar p {
+  color: #fff;
 }

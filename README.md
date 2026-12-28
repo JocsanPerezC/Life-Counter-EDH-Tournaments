@@ -18,6 +18,8 @@ Hermano de [EDH Tournaments](https://edh-tournaments.vercel.app). Funciona sin c
 - **Turnos y tiempo**, cada uno con su interruptor: el turno sube al completar la vuelta y salta a quien ya quedó fuera. Cada jugador tiene su cronómetro o temporizador, por partida o por turno, igual para todos.
 - **Menú:** restar vida a todos a la vez, dados, moneda, quién empieza, vida inicial y acomodo de la mesa.
 - **Maná y storm** a un toque desde la mesa; se vacían solos al pasar el turno.
+- **Contadores propios** por jugador (tesoros, pistas o lo que haga falta), Bendición de la Ciudad, y día y noche.
+- **Buscador de cartas:** texto oficial, texto en español y aclaraciones de reglas (Scryfall, con conexión).
 - **Partidas guardadas:** quién ganó, cómo, cuánto duró, la gráfica de vidas y quién gana más, por persona y por comandante. Al guardar empieza la revancha.
 - **Cuenta opcional** de EDH Tournaments: usar tus mazos, sentar a tus amigos y cargar la mesa de tu torneo. La app solo lee; el resultado oficial lo anota el organizador.
 - Animaciones, que se pueden apagar en los ajustes.

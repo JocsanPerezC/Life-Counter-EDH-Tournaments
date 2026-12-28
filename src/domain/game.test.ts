@@ -16,11 +16,14 @@ import {
 } from '@/domain/game';
 import {
   changeCommanderDamage,
+  changeExtra,
   changeLife,
   everyoneLoses,
   freshCounter,
   renameSeat,
   setCommander,
+  setDaytime,
+  toggleBlessing,
   toggleHolder,
 } from '@/domain/lifeCounter';
 
@@ -101,6 +104,24 @@ describe('historial', () => {
       [0, -1],
       [2, 1],
     ]);
+  });
+
+  it('anota y deshace contadores propios, bendición y noche', () => {
+    let game = play(start(), (counter) => changeExtra(counter, 0, 'treasure', 1), 0);
+    game = play(game, (counter) => changeExtra(counter, 0, 'treasure', 1), 100);
+    game = play(game, (counter) => changeExtra(counter, 0, 'clue', 1), 200);
+    game = play(game, (counter) => toggleBlessing(counter, 2), 300);
+    game = play(game, (counter) => setDaytime(counter, 'night'), 400);
+    expect(game.log.map((entry) => entry.changes[0])).toMatchObject([
+      { seat: 0, kind: 'extra', name: 'treasure', from: 0, to: 2 },
+      { seat: 0, kind: 'extra', name: 'clue', to: 1 },
+      { seat: 2, kind: 'blessing', to: 1 },
+      { kind: 'daytime', to: 2 },
+    ]);
+    for (let step = 0; step < 3; step++) game = undo(game, 500);
+    expect(game.counter.daytime).toBeUndefined();
+    expect(game.counter.seats[2].blessing).toBe(false);
+    expect(game.counter.seats[0].extras).toEqual([{ name: 'treasure', value: 2 }]);
   });
 
   it('la pérdida de toda la mesa es una sola entrada y respeta a quien ya salió', () => {

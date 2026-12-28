@@ -216,6 +216,65 @@ describe('la mesa', () => {
     ).toBeInTheDocument();
   });
 
+  it('agrega contadores propios y se quitan al llegar a 0', () => {
+    render(<App />);
+    tap('Ficha de Jugador 1');
+    tap('Tesoros');
+    tap('Sumar a Tesoros');
+    fireEvent.change(screen.getByLabelText('Nombre del contador'), { target: { value: 'Zombis' } });
+    tap('Agregar');
+    tap('Bendición de la Ciudad');
+    tap('Cerrar');
+    const seat = within(screen.getByRole('region', { name: 'Jugador 1' }));
+    expect(seat.getByLabelText('Tesoros 2')).toBeInTheDocument();
+    expect(seat.getByLabelText('Zombis 1')).toBeInTheDocument();
+    expect(seat.getByLabelText('Bendición de la Ciudad')).toBeInTheDocument();
+    tap('Ficha de Jugador 1');
+    tap('Restar a Zombis');
+    tap('Quitar Zombis');
+    expect(screen.queryByText('Zombis')).toBeNull();
+  });
+
+  it('marca si es de día o de noche y lo anota', () => {
+    render(<App />);
+    tap('Menú');
+    tap('Noche');
+    tap('Cerrar');
+    tap('Menú. Noche');
+    tap('Historial');
+    expect(screen.getByText('Se hizo de noche')).toBeInTheDocument();
+    tap('Deshacer el último cambio');
+    tap('Cerrar');
+    expect(screen.getByRole('button', { name: 'Menú' })).toBeInTheDocument();
+  });
+
+  it('busca una carta y muestra su texto y sus aclaraciones', async () => {
+    const ring = { id: 'x1', name: 'Sol Ring', type_line: 'Artifact', mana_cost: '{1}' };
+    const card = { ...ring, oracle_text: '{T}: Add {C}{C}.', legalities: { commander: 'legal' } };
+    const spanish = { ...card, printed_name: 'Anillo solar', printed_text: '{T}: Agrega {C}{C}.' };
+    const fetcher = vi.fn(async (url: string) => {
+      const data = url.includes('/rulings')
+        ? [{ published_at: '2020-01-01', comment: 'Es una habilidad de maná.' }]
+        : [{ ...card, id: 'x2', name: 'Solar Ringer' }, spanish];
+      return { ok: true, status: 200, json: async () => ({ data }) };
+    });
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    tap('Menú');
+    tap('Buscar una carta');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'anillo solar' } });
+    const results = await screen.findAllByRole('listitem', undefined, { timeout: 2000 });
+    expect(results.filter((item) => item.closest('.is-cards'))[0]).toHaveTextContent(
+      'Anillo solar',
+    );
+    tap(/^Anillo solar/);
+    expect(screen.getByText('Legal en Commander')).toBeInTheDocument();
+    expect(await screen.findByText('Es una habilidad de maná.')).toBeInTheDocument();
+    expect(screen.getByText('Texto en español')).toBeInTheDocument();
+    tap('Volver a la búsqueda');
+    expect(screen.getByRole('searchbox')).toHaveValue('anillo solar');
+  });
+
   it('conserva la partida al volver a abrir', () => {
     render(<App />);
     tap('Restar vida a Jugador 4');

@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { Commander } from '@/domain/lifeCounter';
 import { useTexts } from '@/i18n';
 import { searchCommanders } from '@/lib/scryfall';
-
-type Search = { query: string; found?: Commander[]; failed?: boolean };
+import { useSearch } from '@/lib/useSearch';
 
 /** Elige el comandante de un asiento; su arte queda de fondo. */
 export function CommanderPicker({
@@ -16,24 +15,7 @@ export function CommanderPicker({
 }) {
   const t = useTexts();
   const [text, setText] = useState('');
-  const [search, setSearch] = useState<Search>();
-  const query = text.trim();
-  useEffect(() => {
-    if (query.length < 2) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      searchCommanders(query, controller.signal).then(
-        (found) => setSearch({ query, found }),
-        () => {
-          if (!controller.signal.aborted) setSearch({ query, failed: true });
-        },
-      );
-    }, 350);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query]);
+  const { found, failed, searching } = useSearch(text, searchCommanders);
 
   if (commander)
     return (
@@ -54,7 +36,6 @@ export function CommanderPicker({
       </div>
     );
 
-  const current = query.length >= 2 && search?.query === query ? search : undefined;
   return (
     <div className="field">
       <label>
@@ -69,13 +50,13 @@ export function CommanderPicker({
         />
       </label>
       <p className="field__status" role="status">
-        {query.length >= 2 && !current && t.searching}
-        {current?.failed && t.searchFailed}
-        {current?.found?.length === 0 && t.searchEmpty}
+        {searching && t.searching}
+        {failed && t.searchFailed}
+        {found?.length === 0 && t.searchEmpty}
       </p>
-      {!!current?.found?.length && (
+      {!!found?.length && (
         <ul className="results">
-          {current.found.map((option) => (
+          {found.map((option) => (
             <li key={option.name}>
               <button
                 type="button"

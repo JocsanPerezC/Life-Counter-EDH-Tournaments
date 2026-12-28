@@ -1,4 +1,15 @@
-import { Crown, Droplets, History, Menu, Pause, Play, Trophy, Undo2 } from 'lucide-react';
+import {
+  Crown,
+  Droplets,
+  History,
+  Menu,
+  Moon,
+  Pause,
+  Play,
+  Sun,
+  Trophy,
+  Undo2,
+} from 'lucide-react';
 import { elapsedAt, type Game } from '@/domain/game';
 import { totalMana, type Pool } from '@/domain/mana';
 import { formatClock } from '@/features/counter/seats';
@@ -49,6 +60,7 @@ export function CenterBar({
   const now = useNow(running, game.clock);
   const time = formatClock(elapsedAt(game.clock, now));
   const mana = totalMana(pool);
+  const { daytime } = game.counter;
   return (
     <nav className="center-bar" style={{ gridRow }}>
       <button
@@ -115,7 +127,7 @@ export function CenterBar({
       )}
       <button
         type="button"
-        className="is-mana"
+        className="has-badge"
         aria-label={t.manaButton(mana, pool.storm)}
         disabled={busy}
         onClick={onMana}
@@ -127,8 +139,19 @@ export function CenterBar({
           </small>
         )}
       </button>
-      <button type="button" aria-label={t.menu} disabled={busy} onClick={onMenu}>
+      <button
+        type="button"
+        className="has-badge"
+        aria-label={daytime ? `${t.menu}. ${t.daytimes[daytime]}` : t.menu}
+        disabled={busy}
+        onClick={onMenu}
+      >
         <Menu aria-hidden="true" />
+        {daytime && (
+          <small key={daytime}>
+            {daytime === 'night' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+          </small>
+        )}
       </button>
     </nav>
   );

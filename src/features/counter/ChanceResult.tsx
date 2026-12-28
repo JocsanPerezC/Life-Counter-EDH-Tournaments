@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Die } from '@/features/counter/Die';
 import { useTexts } from '@/i18n';
 import { motionOff } from '@/lib/device';
@@ -39,11 +39,14 @@ export function ChanceResult({ result }: { result: Throw }) {
   const [still] = useState(motionOff);
   const [landed, setLanded] = useState(still);
   const [land] = useState(() => () => setLanded(true));
+  // El menú es largo: que el lanzamiento no quede fuera de la vista.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.scrollIntoView?.({ block: 'center' }), []);
   const isDie = 'sides' in result;
   const label = isDie ? t.die(result.sides) : t.coin;
   const value = isDie ? String(result.value) : result.heads ? t.heads : t.tails;
   return (
-    <div className="chance-result">
+    <div className="chance-result" ref={box}>
       {isDie ? (
         <Die
           sides={result.sides}

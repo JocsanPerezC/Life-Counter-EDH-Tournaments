@@ -4,6 +4,10 @@ import {
   changeCommanderDamage,
   changeLife,
   changeCount,
+  changeExtra,
+  removeExtra,
+  setDaytime,
+  toggleBlessing,
   freshCounter,
   highestCommanderDamage,
   outReason,
@@ -23,6 +27,8 @@ describe('lifeCounter', () => {
       energy: 0,
       experience: 0,
       rad: 0,
+      extras: [],
+      blessing: false,
       partner: false,
       casts: [0, 0],
       damage: [
@@ -99,6 +105,31 @@ describe('lifeCounter', () => {
     expect(restarted.seats.map((seat) => seat.name)).toEqual(['Ana', undefined]);
     const saved = renameSeat(freshCounter(2, 40), 0, 'Bruno');
     expect(restoreCounter(JSON.parse(JSON.stringify(saved)))?.seats[0].name).toBe('Bruno');
+  });
+
+  it('cada asiento lleva sus contadores propios, sin repetir ni bajar de 0', () => {
+    let state = changeExtra(freshCounter(2, 40), 0, 'treasure', 1);
+    state = changeExtra(state, 0, '  Zombis ', 1);
+    state = changeExtra(state, 0, 'zombis', 2);
+    state = changeExtra(state, 0, 'treasure', -5);
+    expect(state.seats[0].extras).toEqual([
+      { name: 'treasure', value: 0 },
+      { name: 'Zombis', value: 3 },
+    ]);
+    expect(state.seats[1].extras).toEqual([]);
+    expect(removeExtra(state, 0, 'treasure').seats[0].extras).toHaveLength(1);
+    expect(changeExtra(state, 1, '   ', 1).seats[1].extras).toEqual([]);
+    for (const name of 'abcdefghij') state = changeExtra(state, 1, name, 1);
+    expect(state.seats[1].extras).toHaveLength(8);
+  });
+
+  it('la bendición y el día se guardan; una mesa vieja empieza sin ellos', () => {
+    const state = setDaytime(toggleBlessing(freshCounter(2, 40), 1), 'night');
+    const saved = changeExtra(state, 0, 'clue', 2);
+    expect(restoreCounter(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+    const old = restoreCounter({ players: 2, startingLife: 40, daytime: 'x', seats: [{}, {}] });
+    expect(old?.daytime).toBeUndefined();
+    expect(old?.seats[0]).toMatchObject({ extras: [], blessing: false });
   });
 
   it('lee mesas guardadas y descarta las que no entiende', () => {

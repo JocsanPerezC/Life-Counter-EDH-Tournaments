@@ -232,21 +232,19 @@
 .mana output {
   animation: pop 200ms var(--spring);
 }
-.coin__sides {
-  animation: 1000ms cubic-bezier(0.2, 0.6, 0.3, 1) backwards;
-}
+/* Siempre con el nombre en la misma línea: sin él, al compilar queda como «animation: none». */
 .coin__sides.is-heads {
-  animation-name: flip-heads;
+  animation: flip-heads 1000ms cubic-bezier(0.3, 0.5, 0.6, 1) backwards;
 }
 .coin__sides.is-tails {
-  animation-name: flip-tails;
+  animation: flip-tails 1000ms cubic-bezier(0.3, 0.5, 0.6, 1) backwards;
 }
 @keyframes flip-heads {
   from {
     transform: rotateX(-1800deg);
   }
   35% {
-    translate: 0 -1.6rem;
+    translate: 0 -2.2rem;
   }
 }
 @keyframes flip-tails {
@@ -254,7 +252,7 @@
     transform: rotateX(-1620deg);
   }
   35% {
-    translate: 0 -1.6rem;
+    translate: 0 -2.2rem;
   }
 }
 .chart__line polyline {

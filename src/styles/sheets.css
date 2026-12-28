@@ -499,3 +499,113 @@
   margin: 0.4rem 0 1rem;
   color: var(--ink-soft);
 }
+
+.button.is-full {
+  grid-column: 1 / -1;
+}
+.stepper button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  color: var(--danger);
+}
+.history__change > svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+
+/* Buscador de cartas. */
+.results.is-cards img {
+  width: 2.6rem;
+  height: 3.6rem;
+  border-radius: 0.3rem;
+}
+.results small {
+  display: block;
+  color: var(--ink-soft);
+}
+.card-images {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.card-images img {
+  width: min(100%, 15rem);
+  min-width: 0;
+  aspect-ratio: 488 / 680;
+  border-radius: 4.75% / 3.5%;
+  background: var(--border);
+}
+.card-images img:not(:only-child) {
+  width: calc(50% - 0.3rem);
+}
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0.8rem 0 0;
+}
+.card-tags span {
+  padding: 0.1rem 0.7rem;
+  border: 1.5px solid currentColor;
+  border-radius: 99px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.card-tags .is-good {
+  color: var(--good);
+}
+.card-tags .is-bad {
+  color: var(--danger);
+}
+.card-text {
+  margin: 0 0 0.8rem;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+.card-text p {
+  margin: 0 0 0.4rem;
+}
+.card-text small,
+.rulings small {
+  display: block;
+  color: var(--ink-soft);
+}
+.rulings {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  line-height: 1.4;
+  list-style: none;
+}
+.pip {
+  display: inline-grid;
+  min-width: 1.3em;
+  height: 1.3em;
+  padding: 0 0.2em;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  background: #dedbd3;
+  font-size: 0.82em;
+  font-weight: 700;
+  line-height: 1;
+  place-items: center;
+  vertical-align: 0.05em;
+}
+.pip.is-W {
+  background: #fff3c4;
+}
+.pip.is-U {
+  background: #bfe0fb;
+}
+.pip.is-B {
+  background: #cfc6d6;
+}
+.pip.is-R {
+  background: #fbc4b4;
+}
+.pip.is-G {
+  background: #bfe6c9;
+}

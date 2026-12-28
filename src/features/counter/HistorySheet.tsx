@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Undo2 } from 'lucide-react';
+import { Moon, Sun, Undo2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Sheet } from '@/components/Sheet';
 import type { Change, Game, LogEntry } from '@/domain/game';
 import { SeatDot } from '@/features/counter/SeatDot';
-import { seatName } from '@/features/counter/seats';
+import { extraName, seatName } from '@/features/counter/seats';
 import { useTexts } from '@/i18n';
 
 type Group = { key: number; turn: number; active?: number; entries: LogEntry[] };
@@ -42,8 +42,10 @@ export function HistorySheet({
   const groups = groupByTurn(game.log);
   const latest = groups[0]?.entries[0].id;
   const later = game.log.filter((entry) => entry.changes.length && entry.id > (target ?? 0)).length;
-  const describe = ({ kind, source }: Change) =>
-    kind === 'commander' ? t.commanderOf(seatName(game.counter, source ?? 0, t)) : t[kind];
+  const describe = ({ kind, source, name }: Change) => {
+    if (kind === 'commander') return t.commanderOf(seatName(game.counter, source ?? 0, t));
+    return kind === 'extra' ? extraName(name ?? '', t) : t[kind];
+  };
   return (
     <Sheet
       title={t.history}
@@ -78,11 +80,23 @@ export function HistorySheet({
                   onClick={() => setTarget(entry.id)}
                 >
                   {entry.changes.map((change) => {
-                    const token = change.kind === 'monarch' || change.kind === 'initiative';
+                    // El día y la noche son de toda la mesa, no de un asiento.
+                    if (change.seat === undefined)
+                      return (
+                        <span className="history__change" key={change.kind}>
+                          {change.to === 2 ? (
+                            <Moon aria-hidden="true" />
+                          ) : (
+                            <Sun aria-hidden="true" />
+                          )}
+                          <b>{t.daytimeNow[change.to]}</b>
+                        </span>
+                      );
+                    const token = ['monarch', 'initiative', 'blessing'].includes(change.kind);
                     return (
                       <span
                         className="history__change"
-                        key={`${change.seat}-${change.kind}-${change.source}`}
+                        key={`${change.seat}-${change.kind}-${change.source ?? change.name}`}
                       >
                         <SeatDot index={change.seat} />
                         <span>
