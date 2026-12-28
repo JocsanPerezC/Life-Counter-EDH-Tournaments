@@ -3,7 +3,8 @@ import { Die } from '@/features/counter/Die';
 import { useTexts } from '@/i18n';
 import { motionOff } from '@/lib/device';
 
-const DURATION = 1250;
+/** Un segundo en el aire; en motion.css la moneda dura lo mismo. */
+const DURATION = 1000;
 
 export type Throw = { id: number; sides: number; value: number } | { id: number; heads: boolean };
 

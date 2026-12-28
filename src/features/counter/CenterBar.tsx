@@ -2,18 +2,21 @@ import { Crown, Droplets, History, Menu, Pause, Play, Trophy, Undo2 } from 'luci
 import { elapsedAt, type Game } from '@/domain/game';
 import { totalMana, type Pool } from '@/domain/mana';
 import { formatClock } from '@/features/counter/seats';
+import { TableClock } from '@/features/counter/SeatClock';
 import { useNow } from '@/features/counter/useNow';
 import { useTexts } from '@/i18n';
+import type { Settings } from '@/lib/settings';
 
 /** Franja del centro: deshacer, turno y reloj, pasar turno y menú. */
 export function CenterBar({
   game,
-  turns,
+  settings,
   gridRow,
   busy,
   ended,
   onUndo,
   onClock,
+  onExpire,
   onNext,
   onStart,
   onHistory,
@@ -23,13 +26,15 @@ export function CenterBar({
   onMana,
 }: {
   game: Game;
-  turns: boolean;
+  settings: Settings;
   gridRow: number;
   busy: boolean;
   /** Queda una sola persona: en vez de turnos ofrece cerrar la partida. */
   ended: boolean;
   onUndo: () => void;
   onClock: () => void;
+  /** Se acabó el tiempo de la mesa. */
+  onExpire: () => void;
   onNext: () => void;
   onStart: () => void;
   onHistory: () => void;
@@ -39,7 +44,8 @@ export function CenterBar({
   onMana: () => void;
 }) {
   const t = useTexts();
-  const running = turns && game.clock.since !== undefined;
+  const { turns, clock } = settings;
+  const running = clock && game.clock.since !== undefined;
   const now = useNow(running, game.clock);
   const time = formatClock(elapsedAt(game.clock, now));
   const mana = totalMana(pool);
@@ -59,7 +65,18 @@ export function CenterBar({
           {t.finishGame}
         </button>
       )}
-      {!ended && !turns && (
+      {!ended && !turns && clock && (
+        <button type="button" className="is-wide is-turn" disabled={busy} onClick={onClock}>
+          <span className={running ? undefined : 'is-paused'}>
+            {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+            <TableClock game={game} settings={settings} onExpire={onExpire} />
+          </span>
+          <b key={String(running)}>
+            {running ? t.pause : game.clock.elapsed > 0 ? t.resume : t.startClock}
+          </b>
+        </button>
+      )}
+      {!ended && !turns && !clock && (
         <button type="button" className="is-wide" onClick={onHistory}>
           <History aria-hidden="true" />
           {t.history}
@@ -73,18 +90,24 @@ export function CenterBar({
       )}
       {!ended && turns && game.active !== undefined && (
         <>
-          <button
-            type="button"
-            className="is-wide is-turn"
-            aria-label={`${t.turn(game.turn)}, ${time}. ${running ? t.pauseClock : t.resumeClock}`}
-            onClick={onClock}
-          >
-            <b key={game.turn}>{t.turn(game.turn)}</b>
-            <span className={running ? undefined : 'is-paused'}>
-              {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-              {time}
-            </span>
-          </button>
+          {clock ? (
+            <button
+              type="button"
+              className="is-wide is-turn"
+              aria-label={`${t.turn(game.turn)}, ${time}. ${running ? t.pauseClock : t.resumeClock}`}
+              onClick={onClock}
+            >
+              <b key={game.turn}>{t.turn(game.turn)}</b>
+              <span className={running ? undefined : 'is-paused'}>
+                {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+                {time}
+              </span>
+            </button>
+          ) : (
+            <p>
+              <b key={game.turn}>{t.turn(game.turn)}</b>
+            </p>
+          )}
           <button type="button" className="is-primary is-next" onClick={onNext}>
             {t.nextTurn}
           </button>

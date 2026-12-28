@@ -28,6 +28,7 @@ const HOLD_REPEAT = 600;
 /** Desde aquí el golpe sacude el asiento, y con esta vida o menos el número late. */
 const HARD_HIT = 5;
 const LOW_LIFE = 5;
+const LONG_NAME = 12;
 
 /** Un asiento: vida, marcas y las mitades − y + (mantener presionado va de 10 en 10). */
 export function Seat({
@@ -183,7 +184,7 @@ export function Seat({
         >
           <button
             type="button"
-            className="seat__name"
+            className={`seat__name${name.length > LONG_NAME ? ' is-long' : ''}`}
             aria-label={t.openSeat(name)}
             onClick={onOpen}
           >

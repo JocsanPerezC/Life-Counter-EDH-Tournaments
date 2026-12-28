@@ -100,6 +100,37 @@ describe('la mesa', () => {
     expect(mine()).toHaveTextContent('01:00');
   });
 
+  it('turnos y tiempo se apagan por separado', () => {
+    vi.useFakeTimers();
+    render(<App />);
+    const flip = (name: string) => {
+      tap('Menú');
+      fireEvent.click(screen.getByRole('switch', { name }));
+      tap('Cerrar');
+    };
+    // Solo turnos: nada de tiempo en la mesa.
+    flip('Tiempo');
+    tap('¿Quién empieza?');
+    expect(screen.getByText('Turno 1')).toBeInTheDocument();
+    expect(document.querySelector('time')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pasar turno' })).toBeInTheDocument();
+    tap('Menú');
+    tap('Nueva partida');
+    tap('Empezar de nuevo');
+    // Solo tiempo: uno para toda la mesa, que se inicia a mano.
+    flip('Turnos');
+    flip('Tiempo');
+    expect(screen.queryByRole('button', { name: '¿Quién empieza?' })).toBeNull();
+    tap(/Iniciar tiempo/);
+    act(() => vi.advanceTimersByTime(65_000));
+    expect([...document.querySelectorAll('time')].map((time) => time.textContent)).toEqual([
+      '01:05',
+    ]);
+    tap(/Pausar/);
+    act(() => vi.advanceTimersByTime(65_000));
+    expect(screen.getByRole('button', { name: /Seguir/ })).toHaveTextContent('01:05');
+  });
+
   it('lo de EDH-Tournaments va de último en el menú', () => {
     render(<App />);
     tap('Menú');
@@ -198,7 +229,8 @@ describe('la mesa', () => {
   it('cambia de idioma y puede ocultar los turnos', () => {
     render(<App />);
     tap('Menú');
-    fireEvent.click(screen.getByRole('switch', { name: 'Turnos y reloj' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Turnos' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Tiempo' }));
     tap('English');
     tap('Close');
     expect(document.documentElement.lang).toBe('en');

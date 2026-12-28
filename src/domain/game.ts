@@ -109,7 +109,8 @@ export function restartGame(
   );
 }
 
-export const hasStarted = (game: Game) => game.log.length > 0 || game.turn > 0;
+export const hasStarted = ({ log, turn, clock }: Game) =>
+  log.length > 0 || turn > 0 || clock.since !== undefined || clock.elapsed > 0;
 
 function moment({ counter, turn, active }: Game): Moment {
   const seats = counter.seats.map(({ name: _name, commander: _commander, ...seat }) => {

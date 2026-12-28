@@ -97,7 +97,7 @@
 .seat__name {
   position: relative;
   display: flex;
-  max-width: 68%;
+  max-width: 88%;
   min-height: 2.2rem;
   align-items: center;
   gap: 0.3rem;
@@ -116,6 +116,10 @@
   position: absolute;
   inset: -0.4rem -0.5rem;
   content: '';
+}
+/* Un nombre largo se achica antes de cortarse. */
+.seat__name.is-long {
+  font-size: 0.86rem;
 }
 .seat__name:active {
   box-shadow: none;
@@ -275,6 +279,16 @@
 }
 .center-bar button:disabled svg {
   opacity: 0.35;
+}
+.center-bar p {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  place-items: center;
+}
+.center-bar .is-over {
+  color: var(--danger);
 }
 .center-bar button.is-wide {
   min-width: 0;

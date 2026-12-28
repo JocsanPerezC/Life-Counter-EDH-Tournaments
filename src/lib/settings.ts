@@ -3,8 +3,10 @@ import { readStored } from '@/lib/storage';
 
 export interface Settings {
   language: Language;
-  /** Muestra los turnos y el reloj en la franja del centro. */
+  /** Lleva de quién es el turno y en qué vuelta van. */
   turns: boolean;
+  /** Muestra el tiempo: de cada jugador si hay turnos; si no, uno para la mesa. */
+  clock: boolean;
   /** Tiempo de cada jugador, igual para todos: cronómetro (sube) o temporizador (baja). */
   timer: 'up' | 'down';
   /** Sobre qué se mide: toda la partida o cada turno por separado. */
@@ -23,6 +25,8 @@ export function loadSettings(): Settings {
     language:
       saved.language === 'es' || saved.language === 'en' ? saved.language : deviceLanguage(),
     turns: saved.turns !== false,
+    // Antes era un solo interruptor: quien lo había apagado sigue sin ver el tiempo.
+    clock: (saved.clock ?? saved.turns) !== false,
     timer: saved.timer === 'down' ? 'down' : 'up',
     timerScope: saved.timerScope === 'turn' ? 'turn' : 'game',
     timerMinutes:

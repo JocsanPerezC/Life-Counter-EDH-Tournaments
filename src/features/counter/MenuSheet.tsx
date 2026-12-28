@@ -107,7 +107,7 @@ export function MenuSheet({
     onClose();
   };
 
-  const toggle = (key: 'turns' | 'vibration' | 'animations') => (
+  const toggle = (key: 'turns' | 'clock' | 'vibration' | 'animations') => (
     <label className="switch">
       <span>{t[`${key}Setting`]}</span>
       <input
@@ -282,9 +282,10 @@ export function MenuSheet({
       <section>
         <h3>{t.timeSection}</h3>
         {toggle('turns')}
-        {settings.turns && (
+        {toggle('clock')}
+        {settings.clock && (
           <>
-            <p className="hint">{t.timeHint}</p>
+            <p className="hint">{settings.turns ? t.timeHint : t.tableTimeHint}</p>
             <div className="segments" role="group" aria-label={t.timeSection}>
               {(['up', 'down'] as const).map((timer) => (
                 <button
@@ -297,21 +298,23 @@ export function MenuSheet({
                 </button>
               ))}
             </div>
-            <div className="segments is-second" role="group" aria-label={t.timerScope}>
-              {(['game', 'turn'] as const).map((timerScope) => (
-                <button
-                  key={timerScope}
-                  type="button"
-                  aria-pressed={timerScope === settings.timerScope}
-                  onClick={() => onSettings({ ...settings, timerScope })}
-                >
-                  {t.timerScopes[timerScope]}
-                </button>
-              ))}
-            </div>
+            {settings.turns && (
+              <div className="segments is-second" role="group" aria-label={t.timerScope}>
+                {(['game', 'turn'] as const).map((timerScope) => (
+                  <button
+                    key={timerScope}
+                    type="button"
+                    aria-pressed={timerScope === settings.timerScope}
+                    onClick={() => onSettings({ ...settings, timerScope })}
+                  >
+                    {t.timerScopes[timerScope]}
+                  </button>
+                ))}
+              </div>
+            )}
             {settings.timer === 'down' && (
               <Stepper
-                label={t.timerMinutes}
+                label={settings.turns ? t.timerMinutes : t.tableMinutes}
                 value={settings.timerMinutes}
                 min={1}
                 onChange={(delta) =>

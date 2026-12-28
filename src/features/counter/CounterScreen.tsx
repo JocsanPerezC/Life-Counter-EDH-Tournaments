@@ -149,6 +149,7 @@ export function CounterScreen({
             highlighted={highlighted === index}
             clock={
               settings.turns &&
+              settings.clock &&
               game.active !== undefined && (
                 <SeatClock
                   game={game}
@@ -172,7 +173,11 @@ export function CounterScreen({
         ))}
         <CenterBar
           game={game}
-          turns={settings.turns}
+          settings={settings}
+          onExpire={() => {
+            if (settings.vibration) vibrate([250, 120, 250]);
+            setAnnouncement(t.tableTimeUp);
+          }}
           gridRow={barAfter + 1}
           busy={spinning}
           ended={survivor(game) !== undefined}
