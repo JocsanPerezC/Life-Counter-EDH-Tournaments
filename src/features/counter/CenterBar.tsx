@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
   Sun,
+  Swords,
   Trophy,
   Undo2,
 } from 'lucide-react';
@@ -63,6 +64,12 @@ export function CenterBar({
   const { daytime } = game.counter;
   return (
     <nav className="center-bar" style={{ gridRow }}>
+      {game.tournament && (
+        <p className="center-bar__table">
+          <Swords aria-hidden="true" />
+          {t.roundTable(game.tournament.round, game.tournament.table)}
+        </p>
+      )}
       <button
         type="button"
         aria-label={t.undo}

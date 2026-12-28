@@ -1,33 +1,23 @@
 # Plan: resultado al torneo y QR por asiento
 
-Estado: **pendiente**, sin empezar. Nada de esto existe todavía en la app ni en la base de datos.
+Estado: **etapa 1 hecha** (2026-12-28); la etapa 2 no ha empezado.
 
-La base vive en EDH-Tournaments: la migración, sus pruebas (`tests/db/`) y `docs/base-de-datos.md` van en ese repositorio, en una rama aparte. La migración la aplica el usuario en el SQL Editor de Supabase, antes de publicar la web y la app.
+La base vive en EDH-Tournaments: la migración, sus pruebas (`tests/db/`) y `docs/base-de-datos.md` van en ese repositorio.
 
 ## Etapa 1: jugar la mesa del torneo desde la app
 
-1. Con la sesión iniciada se elige uno de los torneos en los que se está inscrito.
-2. La app muestra a los inscritos **con cuenta**, primero los de la mesa que toca en la ronda activa. Se marcan los que van a jugar y entran al contador con su nombre y su mazo.
-3. Se acomodan en la mesa con «Cambiar de lugar con». Quien no tiene cuenta se puede escribir a mano, pero no guarda estadísticas.
-4. Al terminar se anota lo que el torneo lleve: ganador o empate, puntos, kills, primera sangre y forma de victoria. Solo sale lo que el organizador activó.
-5. En Rondas, el organizador ve «La mesa reportó: ganó Ana», con «Usar» y «Descartar». «Usar» rellena la tarjeta de la mesa (`PodCard`); el organizador revisa y guarda como siempre.
+1. Con la sesión iniciada se elige uno de los torneos activos en los que se está inscrito, también si es privado.
+2. Salen los de la mesa que toca, ya marcados, y los demás inscritos **con cuenta**. Quien no tiene cuenta solo sale si está en esa mesa.
+3. Si los elegidos son los de la mesa y no está guardada, la partida es **oficial**: la mesa muestra «Ronda 2, mesa 1» y los nombres no se cambian. Antes de empezar se puede cambiar de lugar.
+4. Al terminar se pide solo lo que registra el torneo: ganador o empate, puntos, kills, primera sangre y forma de victoria.
+5. El resultado queda en el celular y se envía. Sin conexión, espera y se intenta de nuevo. Se puede corregir desde el menú, en «Torneo».
+6. En Rondas, quien organiza lo ve «Por confirmar» y lo confirma, lo corrige o lo descarta. La clasificación cambia solo cuando guarda.
 
-Hoy «Cargar mi mesa» ya sienta a los de la mesa si el torneo es público.
-
-Base de datos:
-
-- Una tabla nueva con el reporte de cada mesa (`pods`). No se escribe en `pod_results`: `save_tournament_snapshot` borra y vuelve a crear esas filas, y la clasificación solo debe cambiar cuando guarda el organizador.
-- Funciones: ver los inscritos con cuenta y mi mesa (también en torneos privados), enviar el reporte y descartarlo.
-- Solo se envía si los jugadores elegidos son los de esa mesa. Reporta alguien sentado en ella, con cuenta vinculada y la ronda activa. Lo ven los jugadores de la mesa y quien administra el torneo.
+En la base: `get_my_tournament_table` y `send_table_report` (decisión 0020 de EDH-Tournaments). El código está en `src/domain/tournament.ts`, `src/domain/official.ts` y `src/domain/report.ts`.
 
 ### Estadísticas del jugador
 
-Solo en partidas de torneo. Con el reporte va un resumen de la partida: vida de cada quien en hasta 60 momentos, duración, vueltas, tiempo por jugador, quién empezó, mulligans y cómo salió cada uno. No va el historial toque por toque.
-
-- Cuenta para las estadísticas solo cuando el organizador guardó el resultado de esa mesa.
-- El resumen se borra con su mesa o su torneo.
-- Peso medido el 2026-12-28 con una partida simulada: cerca de 1 KB entre 4 jugadores y 1,5 KB entre 6. Contando el doble por lo que agrega la base, 100 MB alcanzan para unas 46 000 partidas de 4. El plan gratis de Supabase incluye 500 MB por organización.
-- Da para mostrar en el perfil: promedio de mulligans, victorias empezando primero, tiempo por partida y cómo suele quedar fuera.
+Con el resultado va un resumen de la partida: vidas en hasta 60 momentos, duración, vueltas, tiempo por jugador, quién empezó, mulligans y cómo salió cada uno. Pesa cerca de 1 KB entre 4. Cuenta en «En la mesa», en el perfil de la web, cuando el organizador ya guardó la mesa.
 
 ## Etapa 2: QR por asiento
 

@@ -12,6 +12,8 @@ export interface Settings {
   /** Sobre qué se mide: toda la partida o cada turno por separado. */
   timerScope: 'game' | 'turn';
   timerMinutes: number;
+  /** El primer mulligan no quita carta. */
+  freeMulligan: boolean;
   vibration: boolean;
   animations: boolean;
 }
@@ -33,6 +35,7 @@ export function loadSettings(): Settings {
       Number.isInteger(saved.timerMinutes) && saved.timerMinutes! > 0
         ? Math.min(TIMER_MAX, saved.timerMinutes!)
         : 20,
+    freeMulligan: saved.freeMulligan !== false,
     vibration: saved.vibration !== false,
     animations: saved.animations !== false,
   };

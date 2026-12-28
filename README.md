@@ -14,7 +14,7 @@ Hermano de [EDH Tournaments](https://edh-tournaments.vercel.app). Funciona sin c
 
 - **Mesa:** cada asiento mira a su jugador. Un toque suma o resta 1; mantener presionado va de 10 en 10.
 - **Ficha de cada jugador:** daño de comandante por rival (también con dos comandantes), veneno, impuesto, energía, experiencia, radiación, monarca e iniciativa. El arte del comandante, desde Scryfall, queda de fondo.
-- **Mulligans** por jugador: dice con cuántas cartas se empieza y cuenta que el primero es gratis entre 3 o más.
+- **Mulligans** por jugador: dice con cuántas cartas se empieza. El primero gratis se puede apagar en los ajustes.
 - **Historial:** cada cambio queda anotado por turno; se puede deshacer el último o volver a un momento anterior.
 - **Turnos y tiempo**, cada uno con su interruptor: el turno sube al completar la vuelta y salta a quien ya quedó fuera. Cada jugador tiene su cronómetro o temporizador, por partida o por turno, igual para todos.
 - **Menú:** restar vida a todos a la vez, dados, moneda, quién empieza, vida inicial y acomodo de la mesa.
@@ -22,7 +22,8 @@ Hermano de [EDH Tournaments](https://edh-tournaments.vercel.app). Funciona sin c
 - **Contadores propios** por jugador (tesoros, pistas o lo que haga falta), Bendición de la Ciudad, y día y noche.
 - **Buscador de cartas:** texto oficial, texto en español y aclaraciones de reglas (Scryfall, con conexión).
 - **Partidas guardadas:** quién ganó, cómo, cuánto duró, la gráfica de vidas y quién gana más, por persona y por comandante. Al guardar empieza la revancha.
-- **Cuenta opcional** de EDH Tournaments: usar tus mazos, sentar a tus amigos y cargar la mesa de tu torneo. La app solo lee; el resultado oficial lo anota el organizador.
+- **Cuenta opcional** de EDH Tournaments: usar tus mazos y sentar a tus amigos.
+- **Mesa de torneo:** elige a los inscritos que juegan contigo. Si son los de tu mesa, al terminar pide lo que lleva ese torneo (puntos, kills, primera sangre) y lo envía. Cuenta cuando quien organiza lo confirma en Rondas. Sin conexión, el envío espera en el celular.
 - Animaciones, que se pueden apagar en los ajustes.
 - La partida se guarda en el dispositivo y sigue ahí al volver a abrir.
 
@@ -52,6 +53,8 @@ GitHub lo compila y lo publica en ese mismo enlace con cada subida a `main`. Es 
 
 - `src/domain/`: reglas del contador, historial, turnos y acomodos. Lógica pura, sin pantalla.
 - `src/features/counter/`: la mesa y sus hojas.
+- `src/features/games/`: terminar la partida, enviar el resultado y las partidas guardadas.
+- `src/features/account/`: la cuenta y sus torneos.
 - `src/components/`: piezas compartidas.
 - `src/i18n/`: textos en español e inglés.
 - `android/`: proyecto de Android (Capacitor).

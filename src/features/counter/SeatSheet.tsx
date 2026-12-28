@@ -46,6 +46,7 @@ export function SeatSheet({
   index,
   counter,
   rotation,
+  freeMulligan,
   account,
   known,
   onPlay,
@@ -56,6 +57,8 @@ export function SeatSheet({
   index: number;
   counter: CounterState;
   rotation: number;
+  /** El primer mulligan no quita carta. */
+  freeMulligan: boolean;
   account: Account | null;
   /** Con quién ya se jugó en este celular. */
   known: Person[];
@@ -96,12 +99,11 @@ export function SeatSheet({
     <section>
       <Stepper
         label={t.mulligans}
-        detail={t.openingHand(openingHand(seat.mulligans, counter.players))}
+        detail={t.openingHand(openingHand(seat.mulligans, freeMulligan))}
         icon={<RefreshCw aria-hidden="true" />}
         value={seat.mulligans}
         onChange={(delta) => onPlay((state) => changeCount(state, index, 'mulligans', delta))}
       />
-      <p className="hint">{t.mulliganHint(counter.players > 2)}</p>
     </section>
   );
   return (
@@ -219,12 +221,14 @@ export function SeatSheet({
       <ExtraCounters index={index} counter={counter} onPlay={onPlay} />
       {!opening && mulligans}
       <section>
-        <PeoplePicker
-          account={account}
-          known={known}
-          seated={counter.seats.flatMap(({ name }) => (name ? [name] : []))}
-          onPick={seatPerson}
-        />
+        {!seat.player && (
+          <PeoplePicker
+            account={account}
+            known={known}
+            seated={counter.seats.flatMap(({ name }) => (name ? [name] : []))}
+            onPick={seatPerson}
+          />
+        )}
         {onSwap && (
           <>
             <h3>{t.swapWith}</h3>
@@ -239,22 +243,27 @@ export function SeatSheet({
           </>
         )}
         <h3>{t.commander}</h3>
-        <div className="field">
-          <label>
-            <span>{t.name}</span>
-            <input
-              value={draft}
-              maxLength={SEAT_NAME_LIMIT}
-              placeholder={t.player(index + 1)}
-              autoComplete="off"
-              onChange={(event) => {
-                const { value } = event.target;
-                setDraft(value);
-                onPlay((state) => renameSeat(state, index, value));
-              }}
-            />
-          </label>
-        </div>
+        {/* En la mesa oficial, el nombre es el de la inscripción. */}
+        {seat.player ? (
+          <p className="hint">{t.officialSeat}</p>
+        ) : (
+          <div className="field">
+            <label>
+              <span>{t.name}</span>
+              <input
+                value={draft}
+                maxLength={SEAT_NAME_LIMIT}
+                placeholder={t.player(index + 1)}
+                autoComplete="off"
+                onChange={(event) => {
+                  const { value } = event.target;
+                  setDraft(value);
+                  onPlay((state) => renameSeat(state, index, value));
+                }}
+              />
+            </label>
+          </div>
+        )}
         <CommanderPicker
           commander={seat.commander}
           onPick={(commander) => onPlay((state) => setCommander(state, index, commander))}

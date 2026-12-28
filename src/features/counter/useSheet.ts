@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 export type OpenSheet =
   | { kind: 'seat'; index: number; rotation: number }
   | { kind: 'mana'; rotation: number }
-  | { kind: 'menu' | 'history' | 'finish' | 'games' | 'account' | 'cards' };
+  | { kind: 'menu' | 'history' | 'finish' | 'games' | 'account' | 'cards' | 'report' };
 
 /** La hoja abierta. Cuenta como un paso del historial del navegador: «atrás» la cierra. */
 export function useSheet() {

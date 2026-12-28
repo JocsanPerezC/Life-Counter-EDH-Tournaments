@@ -11,6 +11,7 @@ import {
   restoreCounter,
   type CounterState,
 } from '@/domain/lifeCounter';
+import { restoreOfficial, type OfficialTable } from '@/domain/official';
 
 export type ChangeKind =
   | 'life'
@@ -80,8 +81,10 @@ export interface Game extends Moment, SeatTimes {
   clock: Clock;
   /** Quién jugó el primer turno. */
   first?: number;
-  /** Torneo del que se cargó la mesa, por ejemplo «Liga del viernes · Ronda 2, mesa 1». */
+  /** Torneo en el que se juega, cuando no es la mesa oficial. */
   event?: string;
+  /** Mesa oficial: al terminar, su resultado se envía a quien organiza. */
+  tournament?: OfficialTable;
   log: LogEntry[];
 }
 
@@ -104,27 +107,47 @@ export function newGame(counter: CounterState, layout: Layout = 'sides'): Game {
   };
 }
 
-/** Otra partida con la misma gente. */
+/** La misma mesa sin el torneo: nombres, comandantes y vidas quedan igual. */
+export function leaveTournament({ tournament: _tournament, event: _event, ...game }: Game): Game {
+  void _tournament;
+  void _event;
+  const seats = game.counter.seats.map(({ player: _player, ...seat }) => {
+    void _player;
+    return seat;
+  });
+  return { ...game, counter: { ...game.counter, seats } };
+}
+
+/** Empieza de nuevo con la misma gente. Con otra cantidad de jugadores deja de ser la del torneo. */
 export function restartGame(
   game: Game,
   players = game.counter.players,
   startingLife = game.counter.startingLife,
 ): Game {
-  return newGame(
-    freshCounter(players, startingLife, game.counter.seats.map(identity)),
-    game.layout,
-  );
+  const { counter, layout, tournament, event } =
+    players === game.counter.players ? game : leaveTournament(game);
+  return {
+    ...newGame(freshCounter(players, startingLife, counter.seats.map(identity)), layout),
+    ...(event ? { event } : {}),
+    ...(tournament ? { tournament } : {}),
+  };
 }
+
+/** Otra partida después de terminar: ya no es la del torneo. */
+export const rematch = (game: Game): Game => restartGame(leaveTournament(game));
 
 export const hasStarted = ({ log, turn, clock }: Game) =>
   log.length > 0 || turn > 0 || clock.since !== undefined || clock.elapsed > 0;
 
 function moment({ counter, turn, active }: Game): Moment {
-  const seats = counter.seats.map(({ name: _name, commander: _commander, ...seat }) => {
-    void _name;
-    void _commander;
-    return seat;
-  });
+  const seats = counter.seats.map(
+    ({ name: _name, commander: _commander, player: _player, ...seat }) => {
+      void _name;
+      void _commander;
+      void _player;
+      return seat;
+    },
+  );
   return { counter: { ...counter, seats }, turn, ...(active === undefined ? {} : { active }) };
 }
 
@@ -348,12 +371,16 @@ export function restoreGame(saved: unknown, now: number): Game | undefined {
       restoreCounter(entry.before?.counter)?.players === counter.players,
   );
   const active = seatOf(value.active);
+  // Oficial solo si se sabe quién es cada quien.
+  const known = new Set(counter.seats.flatMap(({ player }) => player ?? []));
+  const tournament = known.size === counter.players ? restoreOfficial(value.tournament) : undefined;
   const game: Game = {
     ...base,
     turn: active === undefined || !isNumber(value.turn) ? 0 : value.turn,
     ...(active === undefined ? {} : { active }),
     ...(seatOf(value.first) === undefined ? {} : { first: seatOf(value.first) }),
     ...(typeof value.event === 'string' ? { event: value.event } : {}),
+    ...(tournament ? { tournament } : {}),
     log: readable ? log : [],
   };
   const elapsed = isNumber(value.clock?.elapsed) ? value.clock.elapsed : 0;

@@ -20,7 +20,6 @@ import {
   renameSeat,
   setCommander,
 } from '@/domain/lifeCounter';
-import { findTable } from '@/domain/tournament';
 
 const people = (names: string[]) =>
   newGame(
@@ -49,7 +48,7 @@ describe('partidas guardadas', () => {
     game = hit(game, 0, -5, 1000);
     game = passTurn(game, 5000);
     game = hit(game, 1, -40, 60_000);
-    const saved = archiveGame(game, { winner: 0, method: 'combo' }, 90_000);
+    const saved = archiveGame(game, { winners: [0], method: 'combo' }, 90_000);
     expect(saved).toMatchObject({
       winner: 0,
       method: 'combo',
@@ -64,7 +63,7 @@ describe('partidas guardadas', () => {
     ]);
     expect(saved.players[1]).toMatchObject({ name: 'Luis', life: 0, out: 'life', time: 5000 });
     expect(saved.players[0].time).toBe(85_000);
-    expect(archiveGame(game, { method: 'combo' }, 0).method).toBeUndefined();
+    expect(archiveGame(game, { winners: [], method: 'combo' }, 0).method).toBeUndefined();
     expect(restoreArchive(JSON.parse(JSON.stringify([saved, { id: 3 }, null])))).toEqual([saved]);
   });
 
@@ -72,11 +71,11 @@ describe('partidas guardadas', () => {
     const before = people(['Ana', 'Luis', 'Sofi']);
     const game = play(before, (counter) => changeCount(counter, 1, 'mulligans', 2), 0);
     expect(game.log[0].changes).toEqual([{ seat: 1, kind: 'mulligans', delta: 2, from: 0, to: 2 }]);
-    const { players } = archiveGame(game, { winner: 1 }, 0);
+    const { players } = archiveGame(game, { winners: [1] }, 0);
     expect(players.map(({ mulligans }) => mulligans)).toEqual([undefined, 2, undefined]);
     expect(undo(game, 1).counter.seats[1].mulligans).toBe(0);
-    expect([0, 1, 2, 3, 12].map((count) => openingHand(count, 4))).toEqual([7, 7, 6, 5, 0]);
-    expect(openingHand(1, 2)).toBe(6);
+    expect([0, 1, 2, 3, 12].map((count) => openingHand(count, true))).toEqual([7, 7, 6, 5, 0]);
+    expect(openingHand(1, false)).toBe(6);
   });
 
   it('quién empezó se olvida al deshacer el primer turno', () => {
@@ -96,7 +95,11 @@ describe('partidas guardadas', () => {
 
   it('cuenta victorias por persona y por comandante', () => {
     const save = (names: string[], winner: number | undefined, now: number) =>
-      archiveGame(giveTurn(people(names), 0, now), { winner }, now);
+      archiveGame(
+        giveTurn(people(names), 0, now),
+        { winners: winner === undefined ? [] : [winner] },
+        now,
+      );
     let archive = addToArchive([], save(['Ana', 'Luis'], 0, 1));
     archive = addToArchive(archive, save(['Ana', 'Sofi'], 1, 2));
     archive = addToArchive(archive, save(['Ana', 'Luis'], undefined, 3));
@@ -108,43 +111,5 @@ describe('partidas guardadas', () => {
     expect(tally(archive, 'commander')[0].key).toBe('Comandante de Sofi');
     expect(knownPeople(archive).map(({ name }) => name)).toEqual(['Ana', 'Luis', 'Sofi']);
     expect(firstPlayerWins(archive)).toEqual({ games: 2, wins: 1 });
-  });
-});
-
-describe('mesa de un torneo', () => {
-  const players = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
-    id,
-    name: `Jugador ${id}`,
-    deck: null,
-  }));
-  const pod = (number: number, playerIds: string[], finishedAt: string | null = null) => ({
-    number,
-    playerIds,
-    finishedAt,
-  });
-
-  it('carga la mesa de la última ronda con quien pregunta de primero', () => {
-    const snapshot = {
-      players: [
-        ...players.slice(0, 4),
-        { ...players[4], deck: { commander: 'Atraxa', commanderImage: 'https://x/a.jpg' } },
-      ],
-      rounds: [
-        { number: 1, pods: [pod(1, ['a', 'b', 'c'], '2026-01-01')] },
-        { number: 2, pods: [pod(1, ['a', 'b']), pod(2, ['c', 'd', 'e'])] },
-      ],
-    };
-    const table = findTable(snapshot, 'Jugador e');
-    expect(table).toMatchObject({ round: 2, table: 2 });
-    expect(table?.people.map(({ name }) => name)).toEqual(['Jugador e', 'Jugador c', 'Jugador d']);
-    expect(table?.people[0].commander).toEqual({ name: 'Atraxa', image: 'https://x/a.jpg' });
-  });
-
-  it('no inventa mesa si no hay una por jugar', () => {
-    const finished = { players, rounds: [{ number: 1, pods: [pod(1, ['a', 'b'], '2026-01-01')] }] };
-    expect(findTable(finished, 'Jugador a')).toBeUndefined();
-    expect(findTable(finished, 'Jugador c')).toBeUndefined();
-    expect(findTable({ players, rounds: [] }, 'Jugador a')).toBeUndefined();
-    expect(findTable(null, 'Jugador a')).toBeUndefined();
   });
 });

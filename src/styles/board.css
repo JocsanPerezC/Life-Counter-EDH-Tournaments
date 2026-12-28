@@ -287,6 +287,34 @@
   margin: 0;
   place-items: center;
 }
+.center-bar {
+  position: relative;
+}
+/* Mesa oficial de un torneo: va sobre el borde y no estorba a los toques. */
+.center-bar p.center-bar__table {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - 0.3rem);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.05rem 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+.center-bar .center-bar__table svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
 .center-bar .is-over {
   color: var(--danger);
 }

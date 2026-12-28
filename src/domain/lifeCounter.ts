@@ -41,6 +41,8 @@ export interface SeatState {
   /** Nombre que eligió la mesa; sin definir, se muestra «Jugador N». */
   name?: string;
   commander?: Commander;
+  /** Quién es en el torneo, si se juega una mesa oficial. */
+  player?: string;
   life: number;
   poison: number;
   energy: number;
@@ -73,10 +75,15 @@ export interface CounterState {
 export type OutReason = 'life' | 'poison' | 'commander';
 
 /** Lo que se conserva de cada asiento al empezar otra partida. */
-export type SeatIdentity = Pick<SeatState, 'name' | 'commander' | 'partner'>;
+export type SeatIdentity = Pick<SeatState, 'name' | 'commander' | 'partner' | 'player'>;
 
-export function identity({ name, commander, partner }: SeatState): SeatIdentity {
-  return { ...(name ? { name } : {}), ...(commander ? { commander } : {}), partner };
+export function identity({ name, commander, partner, player }: SeatState): SeatIdentity {
+  return {
+    ...(name ? { name } : {}),
+    ...(commander ? { commander } : {}),
+    partner,
+    ...(player ? { player } : {}),
+  };
 }
 
 /** Dos personas cambian de asiento. Solo mueve nombres y comandantes: es para antes de empezar. */
@@ -155,6 +162,7 @@ export function restoreCounter(saved: unknown): CounterState | undefined {
     return {
       ...(name ? { name } : {}),
       ...(commander ? { commander } : {}),
+      ...(typeof seat.player === 'string' && seat.player ? { player: seat.player } : {}),
       partner: seat.partner === true,
       life: isInteger(seat.life) ? seat.life : startingLife,
       mulligans: count(seat.mulligans),
@@ -232,9 +240,9 @@ export function changeCount(
 
 const HAND_SIZE = 7;
 
-/** Cartas con las que empieza quien hizo esos mulligans; en mesas de 3 o más, el primero es gratis. */
-export const openingHand = (mulligans: number, players: number) =>
-  Math.max(0, HAND_SIZE - Math.max(0, mulligans - (players > 2 ? 1 : 0)));
+/** Cartas con las que empieza quien hizo esos mulligans; `free`: el primero no quita carta. */
+export const openingHand = (mulligans: number, free: boolean) =>
+  Math.max(0, HAND_SIZE - Math.max(0, mulligans - (free ? 1 : 0)));
 
 /** Suma o resta a un contador propio; si no existe y suma, lo agrega. */
 export function changeExtra(

@@ -1,13 +1,15 @@
 /**
  * Conexión opcional con EDH-Tournaments: la misma cuenta y la misma base de datos (Supabase).
- * Aquí solo se lee; lo que cada quien puede ver lo deciden las reglas de esa base.
+ * Solo lee, salvo el resultado de una mesa de torneo, que espera la confirmación de quien organiza.
+ * Lo que cada quien puede ver o enviar lo deciden las reglas de esa base.
  */
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Person } from '@/domain/archive';
 import type { Commander } from '@/domain/lifeCounter';
-import { findTable, type TournamentTable } from '@/domain/tournament';
+import type { ReportAnswer, TableReport } from '@/domain/report';
+import { readTournament, reportResults } from '@/domain/tournament';
 import { chooseGoogleAccount } from '@/lib/google';
 
 export const EDH_SITE = 'https://edh-tournaments.vercel.app';
@@ -30,11 +32,8 @@ export interface Account {
 export interface MyTournament {
   id: string;
   name: string;
-  slug: string;
-  participant: string;
 }
 export type SignInError = 'credentials' | 'unconfirmed' | 'network' | 'google';
-export type LoadedTable = TournamentTable | 'missing' | 'private';
 
 type Row = Record<string, unknown>;
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
@@ -135,14 +134,38 @@ export async function loadTournaments(): Promise<MyTournament[]> {
     .map((row) => ({
       id: String(row.tournament_id),
       name: String(row.name),
-      slug: String(row.public_slug),
-      participant: String(row.participant_name),
     }));
 }
 
-export async function loadTable({ slug, participant }: MyTournament): Promise<LoadedTable> {
-  const { data, error } = await (await database()).rpc('get_public_tournament', { slug });
+/** Participantes y mesa de un torneo; sin definir si ya terminó o la cuenta no está inscrita. */
+export async function loadTournament(id: string) {
+  const { data, error } = await (
+    await database()
+  ).rpc('get_my_tournament_table', { p_tournament_id: id });
   if (error) throw error;
-  if (!data) return 'private';
-  return findTable(data, participant) ?? 'missing';
+  return readTournament(data);
+}
+
+/** Envía el resultado de la mesa, o la corrección. Sin conexión o sin sesión, falla. */
+export async function sendTableReport({
+  table,
+  seats,
+  draft,
+  summary,
+  finishedAt,
+}: TableReport): Promise<ReportAnswer> {
+  const { data, error } = await (
+    await database()
+  ).rpc('send_table_report', {
+    p_pod_id: table.podId,
+    p_results: reportResults(
+      table,
+      seats.map(({ player }) => player),
+      draft,
+    ),
+    p_finished_at: new Date(finishedAt).toISOString(),
+    p_summary: summary,
+  });
+  if (error) throw error;
+  return data as ReportAnswer;
 }

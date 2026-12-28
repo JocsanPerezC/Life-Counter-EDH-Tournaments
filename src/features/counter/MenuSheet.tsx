@@ -1,14 +1,25 @@
 import { useState, type FormEvent } from 'react';
 import {
+  ChevronRight,
   Coins,
   Crown,
+  Dices,
+  Gamepad2,
+  Heart,
   HeartMinus,
+  HeartPulse,
   History,
+  LayoutGrid,
+  LogOut,
   RotateCcw,
   Search,
-  Trophy,
-  ChevronRight,
+  Send,
+  Settings2,
+  SunMoon,
   Swords,
+  Timer,
+  Trophy,
+  Users,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Sheet } from '@/components/Sheet';
@@ -24,6 +35,7 @@ import {
   setDaytime,
   type CounterState,
 } from '@/domain/lifeCounter';
+import type { TableReport } from '@/domain/report';
 import { ChanceResult, type Throw } from '@/features/counter/ChanceResult';
 import { random } from '@/features/counter/chance';
 import { seatName } from '@/features/counter/seats';
@@ -64,6 +76,8 @@ export function MenuSheet({
   game,
   settings,
   account,
+  report,
+  onLeave,
   onPlay,
   onRestart,
   onLayout,
@@ -75,12 +89,16 @@ export function MenuSheet({
   game: Game;
   settings: Settings;
   account: Account | null;
+  /** El último resultado de torneo, enviado o por enviar. */
+  report?: TableReport;
+  /** Deja de ser la mesa del torneo. */
+  onLeave: () => void;
   onPlay: (change: (counter: CounterState) => CounterState) => void;
   onRestart: (players: number, startingLife: number) => void;
   onLayout: (layout: Layout) => void;
   onSettings: (settings: Settings) => void;
   onChooseFirst: () => void;
-  onOpen: (sheet: 'history' | 'finish' | 'games' | 'account' | 'cards') => void;
+  onOpen: (sheet: 'history' | 'finish' | 'games' | 'account' | 'cards' | 'report') => void;
   onClose: () => void;
 }) {
   const t = useTexts();
@@ -90,6 +108,8 @@ export function MenuSheet({
   const [pending, setPending] = useState<Restart>();
   const customLife = !LIFE_OPTIONS.includes(startingLife as 20);
   const [otherLife, setOtherLife] = useState<string>();
+  const [leaving, setLeaving] = useState(false);
+  const { tournament } = game;
 
   const nextId = (result?.id ?? 0) + 1;
   // Reiniciar siempre avisa si hay algo que perder.
@@ -109,7 +129,7 @@ export function MenuSheet({
     onClose();
   };
 
-  const toggle = (key: 'turns' | 'clock' | 'vibration' | 'animations') => (
+  const toggle = (key: 'turns' | 'clock' | 'freeMulligan' | 'vibration' | 'animations') => (
     <label className="switch">
       <span>{t[`${key}Setting`]}</span>
       <input
@@ -148,7 +168,10 @@ export function MenuSheet({
       }
     >
       <section>
-        <h3>{t.gameSection}</h3>
+        <h3>
+          <Gamepad2 aria-hidden="true" />
+          {t.gameSection}
+        </h3>
         <div className="grid-2">
           <button type="button" className="button is-full" onClick={() => onOpen('cards')}>
             <Search aria-hidden="true" />
@@ -165,7 +188,10 @@ export function MenuSheet({
         </div>
       </section>
       <section>
-        <h3>{t.everyone}</h3>
+        <h3>
+          <HeartPulse aria-hidden="true" />
+          {t.everyone}
+        </h3>
         <Stepper
           label={t.amount}
           value={amount}
@@ -188,7 +214,10 @@ export function MenuSheet({
         </div>
       </section>
       <section>
-        <h3>{t.chance}</h3>
+        <h3>
+          <Dices aria-hidden="true" />
+          {t.chance}
+        </h3>
         {result && <ChanceResult key={result.id} result={result} />}
         <div className="segments is-dice" role="group" aria-label={t.dice}>
           {DICE.map((sides) => (
@@ -218,7 +247,10 @@ export function MenuSheet({
         </div>
       </section>
       <section>
-        <h3>{t.daytime}</h3>
+        <h3>
+          <SunMoon aria-hidden="true" />
+          {t.daytime}
+        </h3>
         <div className="segments" role="group" aria-label={t.daytime}>
           {([undefined, 'day', 'night'] as const).map((daytime) => (
             <button
@@ -234,7 +266,10 @@ export function MenuSheet({
         {game.counter.daytime && <p className="hint">{t.daytimeHints[game.counter.daytime]}</p>}
       </section>
       <section>
-        <h3>{t.players}</h3>
+        <h3>
+          <Users aria-hidden="true" />
+          {t.players}
+        </h3>
         <div className="segments" role="group" aria-label={t.players}>
           {PLAYER_OPTIONS.map((option) => (
             <button
@@ -247,7 +282,10 @@ export function MenuSheet({
             </button>
           ))}
         </div>
-        <h3>{t.startingLife}</h3>
+        <h3>
+          <Heart aria-hidden="true" />
+          {t.startingLife}
+        </h3>
         <div className="segments" role="group" aria-label={t.startingLife}>
           {LIFE_OPTIONS.map((life) => (
             <button
@@ -286,7 +324,10 @@ export function MenuSheet({
             </button>
           </form>
         )}
-        <h3>{t.layout}</h3>
+        <h3>
+          <LayoutGrid aria-hidden="true" />
+          {t.layout}
+        </h3>
         <div className="segments is-layouts" role="group" aria-label={t.layout}>
           {layoutsFor(players).map((layout) => (
             <button
@@ -302,7 +343,10 @@ export function MenuSheet({
         </div>
       </section>
       <section>
-        <h3>{t.timeSection}</h3>
+        <h3>
+          <Timer aria-hidden="true" />
+          {t.timeSection}
+        </h3>
         {toggle('turns')}
         {toggle('clock')}
         {settings.clock && (
@@ -351,7 +395,11 @@ export function MenuSheet({
         )}
       </section>
       <section>
-        <h3>{t.settings}</h3>
+        <h3>
+          <Settings2 aria-hidden="true" />
+          {t.settings}
+        </h3>
+        {toggle('freeMulligan')}
         {toggle('vibration')}
         {toggle('animations')}
         <div className="segments" role="group" aria-label={t.language}>
@@ -367,6 +415,42 @@ export function MenuSheet({
           ))}
         </div>
       </section>
+      {(tournament || report) && (
+        <section>
+          <h3>
+            <Trophy aria-hidden="true" />
+            {t.tournamentSection}
+          </h3>
+          {tournament && (
+            <>
+              <b>{t.tableLabel(tournament.name, tournament.round, tournament.table)}</b>
+              <p className="hint">{t.official}</p>
+              <button type="button" className="button is-full" onClick={() => setLeaving(true)}>
+                <LogOut aria-hidden="true" />
+                {t.leaveTable}
+              </button>
+            </>
+          )}
+          {report && (
+            <button type="button" className="button is-full" onClick={() => onOpen('report')}>
+              <Send aria-hidden="true" />
+              <span>
+                {t.reportTitle}
+                <small>
+                  {t.roundTable(report.table.round, report.table.table)} ·{' '}
+                  {
+                    t.reportShort[
+                      report.status === 'waiting' || report.status === 'sent'
+                        ? report.status
+                        : 'problem'
+                    ]
+                  }
+                </small>
+              </span>
+            </button>
+          )}
+        </section>
+      )}
       <button type="button" className="edh-link" onClick={() => onOpen('account')}>
         <Swords aria-hidden="true" />
         <span>
@@ -375,6 +459,18 @@ export function MenuSheet({
         </span>
         <ChevronRight aria-hidden="true" />
       </button>
+      {leaving && (
+        <ConfirmDialog
+          title={t.leaveTableTitle}
+          text={t.leaveTableText}
+          action={t.leaveTableConfirm}
+          onCancel={() => setLeaving(false)}
+          onConfirm={() => {
+            setLeaving(false);
+            onLeave();
+          }}
+        />
+      )}
       {pending && (
         <ConfirmDialog
           title={t.newGameTitle}

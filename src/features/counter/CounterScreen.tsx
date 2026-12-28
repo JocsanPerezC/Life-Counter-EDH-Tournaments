@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { archiveGame, knownPeople, survivor, type WinMethod } from '@/domain/archive';
+import { archiveGame, knownPeople, survivor } from '@/domain/archive';
 import {
   giveTurn,
   hasStarted,
+  leaveTournament,
   newGame,
   passTurn,
   play,
+  rematch,
   restartGame,
   restoreGame,
   rewindTo,
@@ -16,7 +18,13 @@ import {
 import { placeSeats, rowCount, turnOrder } from '@/domain/layouts';
 import { EMPTY_POOL } from '@/domain/mana';
 import { changeLife, freshCounter, swapPeople, type CounterState } from '@/domain/lifeCounter';
-import type { TournamentTable } from '@/domain/tournament';
+import {
+  buildSummary,
+  gameResult,
+  seatTournament,
+  type ResultDraft,
+  type TournamentDetail,
+} from '@/domain/tournament';
 import { AccountSheet } from '@/features/account/AccountSheet';
 import { useAccount } from '@/features/account/useAccount';
 import { CardSheet } from '@/features/cards/CardSheet';
@@ -34,7 +42,9 @@ import { useSheet } from '@/features/counter/useSheet';
 import { Celebration } from '@/features/games/Celebration';
 import { FinishSheet } from '@/features/games/FinishSheet';
 import { GamesSheet } from '@/features/games/GamesSheet';
+import { ReportSheet } from '@/features/games/ReportSheet';
 import { useArchive } from '@/features/games/useArchive';
+import { useReports } from '@/features/games/useReports';
 import { useTexts } from '@/i18n';
 import { useFacing, useWakeLock, vibrate } from '@/lib/device';
 import type { Settings } from '@/lib/settings';
@@ -62,9 +72,17 @@ export function CounterScreen({
   // Los asientos entran repartidos al empezar una partida, pero no al deshacer.
   const [dealing, setDealing] = useState(true);
   const [celebrating, setCelebrating] = useState<string>();
-  const endCelebration = useCallback(() => setCelebrating(undefined), []);
   const { archive, save, remove } = useArchive();
   const accountStore = useAccount();
+  const accountId = accountStore.account?.id;
+  const { reports, sending, retry, send } = useReports(accountId);
+  // Al terminar la mesa de un torneo, después de celebrar se ve cómo va su resultado.
+  const [showReport, setShowReport] = useState(false);
+  const endCelebration = useCallback(() => {
+    setCelebrating(undefined);
+    if (showReport && !history.state?.sheet) open({ kind: 'report' });
+    setShowReport(false);
+  }, [showReport, open]);
   useWakeLock();
   const facing = useFacing();
   const [pool, setPool] = useState(EMPTY_POOL);
@@ -87,21 +105,39 @@ export function CounterScreen({
     if (deal) setPool(EMPTY_POOL);
     setRound((value) => value + 1);
   };
-  const finish = (result: { winner?: number; method?: WinMethod }) => {
-    save(archiveGame(game, result, Date.now()));
+  const finish = (draft: ResultDraft) => {
+    const now = Date.now();
+    const result = gameResult(draft);
+    const { tournament } = game;
+    const archived = archiveGame(
+      game,
+      result,
+      now,
+      tournament && t.tableLabel(tournament.name, tournament.round, tournament.table),
+    );
+    save(archived);
+    if (tournament) {
+      const seats = counter.seats.map(({ player = '' }, index) => ({
+        player,
+        name: seatName(counter, index, t),
+      }));
+      const players = seats.map(({ player }) => player);
+      const summary = buildSummary(archived, players);
+      send({ table: tournament, seats, draft, summary, finishedAt: now });
+      setShowReport(true);
+    }
     setCelebrating(
-      result.winner === undefined ? t.draw : t.won(seatName(counter, result.winner, t)),
+      result.winners.length
+        ? t.won(result.winners.map((winner) => seatName(counter, winner, t)))
+        : t.draw,
     );
     tap(80);
-    jump((current) => restartGame(current), true);
+    jump(rematch, true);
     close();
   };
-  const loadTable = ({ people }: TournamentTable, event: string) => {
-    const seats = people.map((person) => ({ ...person, partner: false }));
-    jump(
-      (current) => ({ ...newGame(freshCounter(people.length, 40, seats), current.layout), event }),
-      true,
-    );
+  const seatTable = (detail: TournamentDetail, chosen: string[]) => {
+    if (!accountId) return;
+    jump((current) => seatTournament(detail, chosen, accountId, current.layout), true);
     close();
   };
   const turnTo = (seat: number) => {
@@ -217,6 +253,7 @@ export function CounterScreen({
           index={sheet.index}
           counter={counter}
           rotation={sheet.rotation}
+          freeMulligan={settings.freeMulligan}
           account={accountStore.account}
           known={knownPeople(archive)}
           onSwap={
@@ -267,6 +304,8 @@ export function CounterScreen({
           onSettings={onSettings}
           onChooseFirst={chooseFirst}
           account={accountStore.account}
+          report={reports[0]}
+          onLeave={() => setGame(leaveTournament)}
           onOpen={(kind) => open({ kind })}
           onClose={close}
         />
@@ -289,6 +328,17 @@ export function CounterScreen({
         <CardSheet spanish={settings.language === 'es'} onClose={close} />
       )}
       {sheet?.kind === 'finish' && <FinishSheet game={game} onSave={finish} onClose={close} />}
+      {sheet?.kind === 'report' && reports[0] && (
+        <ReportSheet
+          key={reports[0].table.podId}
+          report={reports[0]}
+          account={accountId}
+          sending={sending}
+          onRetry={retry}
+          onCorrect={(draft) => send({ ...reports[0], draft })}
+          onClose={close}
+        />
+      )}
       {sheet?.kind === 'games' && (
         <GamesSheet archive={archive} onDelete={remove} onClose={close} />
       )}
@@ -296,7 +346,7 @@ export function CounterScreen({
         <AccountSheet
           store={accountStore}
           started={hasStarted(game)}
-          onTable={loadTable}
+          onSeat={seatTable}
           onClose={close}
         />
       )}

@@ -10,6 +10,31 @@
   color: var(--danger);
   line-height: 1.3;
 }
+/* El título ya dice qué se cuenta: en la fila solo lo oye un lector de pantalla. */
+.result-numbers .stepper small {
+  display: none;
+}
+/* Cómo va el resultado enviado al torneo. */
+.report-status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.report-status svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  color: var(--danger);
+}
+.report-status.is-sent svg {
+  color: var(--good);
+}
+.report-status.is-waiting svg {
+  color: var(--accent);
+}
 .button.is-full {
   width: 100%;
   margin-block: 0.25rem;

@@ -8,7 +8,8 @@ vi.mock('@/lib/edh', () => ({
   signOut: vi.fn(async () => undefined),
   loadAccount: vi.fn(),
   loadTournaments: vi.fn(async () => []),
-  loadTable: vi.fn(),
+  loadTournament: vi.fn(),
+  sendTableReport: vi.fn(),
   signInWithGoogle: vi.fn(),
   openSite: vi.fn(),
 }));
@@ -291,6 +292,12 @@ describe('la mesa', () => {
     expect(screen.getByLabelText('Mulligans, Empieza con 6 cartas')).toHaveTextContent('2');
     tap('Cerrar');
     tap('Menú');
+    fireEvent.click(screen.getByRole('switch', { name: 'Primer mulligan gratis' }));
+    tap('Cerrar');
+    tap('Ficha de Jugador 1');
+    expect(screen.getByLabelText('Mulligans, Empieza con 5 cartas')).toHaveTextContent('2');
+    tap('Cerrar');
+    tap('Menú');
     tap('Historial');
     expect(screen.getByText('Mulligans')).toBeInTheDocument();
   });
@@ -455,35 +462,133 @@ describe('la cuenta de EDH-Tournaments', () => {
     expect(localStorage.getItem('life-counter.account')).toBe('null');
   });
 
-  it('carga la mesa del torneo y avisa si reemplaza una partida', async () => {
+  const player = (id: string, name: string) => ({ id, name, hasAccount: true });
+  const detail = {
+    id: 't',
+    name: 'Liga',
+    format: 'Commander',
+    tracksKills: true,
+    tracksFirstBlood: true,
+    winMethods: ['combo' as const],
+    me: 'p1',
+    players: [
+      player('p4', 'Beto'),
+      player('p1', 'Ana'),
+      player('p2', 'Luis'),
+      player('p3', 'Sofi'),
+    ],
+    table: {
+      podId: 'pod',
+      round: 2,
+      number: 1,
+      playerIds: ['p1', 'p2', 'p3'],
+      saved: false,
+      reported: false,
+    },
+  };
+  const openTournament = async () => {
     localStorage.setItem('life-counter.account', JSON.stringify(account));
-    vi.mocked(edh.loadTournaments).mockResolvedValue([
-      { id: 't', name: 'Liga', slug: 'liga', participant: 'Ana' },
-    ]);
-    vi.mocked(edh.loadTable)
-      .mockResolvedValueOnce('missing')
-      .mockResolvedValue({
-        round: 2,
-        table: 1,
-        people: [{ name: 'Ana' }, { name: 'Luis' }, { name: 'Sofi' }],
-      });
+    vi.mocked(edh.loadAccount).mockResolvedValue(account);
+    vi.mocked(edh.loadTournaments).mockResolvedValue([{ id: 't', name: 'Liga' }]);
     render(<App />);
-    tap('Restar vida a Jugador 1');
     tap('Menú');
     tap(/^EDH-Tournaments/);
     await flush();
-    tap('Cargar mi mesa');
+    tap('Elegir jugadores');
     await flush();
-    expect(screen.getByRole('alert')).toHaveTextContent('Todavía no tienes una mesa');
-    tap('Cargar mi mesa');
+  };
+  const seats = () => screen.getAllByRole('region').map((seat) => seat.getAttribute('aria-label'));
+
+  it('elige a los del torneo y avisa si reemplaza una partida', async () => {
+    vi.mocked(edh.loadTournament).mockResolvedValueOnce(undefined).mockResolvedValue(detail);
+    render(<App />);
+    tap('Restar vida a Jugador 1');
+    cleanup();
+    await openTournament();
+    expect(screen.getByRole('alert')).toHaveTextContent('ya terminó');
+    tap('Elegir jugadores');
     await flush();
-    const dialog = screen.getByRole('dialog', { name: '¿Cargar la mesa del torneo?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cargar mi mesa' }));
-    expect(screen.getAllByRole('region').map((seat) => seat.getAttribute('aria-label'))).toEqual([
-      'Ana',
-      'Luis',
-      'Sofi',
-    ]);
+    expect(screen.getByText(/^Mesa oficial/)).toBeInTheDocument();
+    tap('Beto');
+    expect(screen.getByText(/^No son los de tu mesa/)).toBeInTheDocument();
+    tap('Sentarlos en la mesa (4)');
+    tap('Reemplazar');
+    expect(seats()).toEqual(['Ana', 'Luis', 'Sofi', 'Beto']);
     expect(life('Ana')).toBe('40');
+    expect(screen.queryByText('Ronda 2, mesa 1')).toBeNull();
+  });
+
+  it('juega la mesa oficial, envía el resultado y lo corrige', async () => {
+    vi.useFakeTimers();
+    vi.mocked(edh.loadTournament).mockResolvedValue(detail);
+    vi.mocked(edh.sendTableReport).mockReset().mockRejectedValue(new Error('sin conexión'));
+    await openTournament();
+    tap('Sentarlos en la mesa (3)');
+    expect(seats()).toEqual(['Ana', 'Luis', 'Sofi']);
+    expect(screen.getByText('Ronda 2, mesa 1')).toBeInTheDocument();
+    tap('Ficha de Luis');
+    expect(screen.queryByLabelText('Nombre')).toBeNull();
+    tap('Cerrar');
+    tap('Restar vida a Sofi');
+    tap('Menú');
+    tap('Terminar partida');
+    const winner = (name: string) =>
+      fireEvent.click(within(screen.getByRole('group', { name: '¿Quién ganó?' })).getByText(name));
+    winner('Ana');
+    expect(screen.queryByRole('button', { name: 'Combate' })).toBeNull();
+    tap('Combo');
+    tap('Sumar a Ana, Puntos');
+    tap('Sumar a Ana, Kills');
+    tap('Sumar a Ana, Kills');
+    expect(screen.getByRole('button', { name: 'Sumar a Ana, Kills' })).toBeDisabled();
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Primera sangre' })).getByText('Luis'),
+    );
+    tap('Enviar resultado');
+    expect(screen.getByText('¡Ganó Ana!')).toBeInTheDocument();
+    await flush();
+    expect(edh.sendTableReport).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(edh.sendTableReport).mock.calls[0][0]).toMatchObject({
+      table: { podId: 'pod', account: 'yo' },
+      seats: [{ player: 'p1' }, { player: 'p2' }, { player: 'p3' }],
+      draft: { winners: [0], method: 'combo', points: [1, 0, 0], kills: [2, 0, 0], firstBlood: 1 },
+      summary: { startingLife: 40, players: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3', life: 39 }] },
+    });
+    // La revancha ya no es del torneo, y el resultado sigue pendiente aunque falló.
+    expect(screen.queryByText('Ronda 2, mesa 1')).toBeNull();
+    await act(async () => void vi.advanceTimersByTime(3000));
+    expect(screen.getByRole('dialog', { name: 'Resultado de la mesa' })).toBeInTheDocument();
+    expect(screen.getByText(/^Falta enviarlo/)).toBeInTheDocument();
+
+    vi.mocked(edh.sendTableReport).mockReset().mockResolvedValue('sent');
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    expect(screen.getByText(/^Enviado\. Falta/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar corrección' })).toBeDisabled();
+    winner('Luis');
+    tap('Enviar corrección');
+    await flush();
+    expect(vi.mocked(edh.sendTableReport).mock.lastCall?.[0].draft.winners).toEqual([1]);
+    expect(edh.sendTableReport).toHaveBeenCalledTimes(2);
+    tap('Cerrar');
+    tap('Menú');
+    expect(screen.getByRole('button', { name: /Resultado de la mesa.*enviado/ })).toBeVisible();
+    tap('Partidas guardadas');
+    expect(screen.getByText('Liga · Ronda 2, mesa 1')).toBeInTheDocument();
+  });
+
+  it('se puede dejar la mesa del torneo sin perder la partida', async () => {
+    vi.mocked(edh.loadTournament).mockResolvedValue(detail);
+    await openTournament();
+    tap('Sentarlos en la mesa (3)');
+    tap('Restar vida a Ana');
+    tap('Menú');
+    tap('Dejar de usarla para el torneo');
+    tap('Dejarla');
+    tap('Cerrar');
+    expect(life('Ana')).toBe('39');
+    expect(screen.queryByText('Ronda 2, mesa 1')).toBeNull();
+    tap('Menú');
+    tap('Terminar partida');
+    expect(screen.getByRole('button', { name: 'Guardar y revancha' })).toBeInTheDocument();
   });
 });

@@ -1,18 +1,7 @@
 /** Partidas terminadas: qué se guarda de cada una y las estadísticas que salen de ahí. */
 import { elapsedAt, seatTime, type Game } from '@/domain/game';
+import type { WinMethod } from '@/domain/winMethods';
 import { outReason, type Commander, type OutReason } from '@/domain/lifeCounter';
-
-/** Las mismas formas de victoria que EDH-Tournaments (src/domain/winMethods.ts). */
-export const WIN_METHODS = [
-  'combat',
-  'commanderDamage',
-  'noncombat',
-  'combo',
-  'poison',
-  'alternate',
-  'concession',
-] as const;
-export type WinMethod = (typeof WIN_METHODS)[number];
 
 export interface ArchivedPlayer {
   name?: string;
@@ -34,11 +23,19 @@ export interface ArchivedGame {
   players: ArchivedPlayer[];
   /** Asiento que ganó; sin definir, fue empate. */
   winner?: number;
+  /** Todos los que ganaron, cuando fue más de uno (parejas o contra un archienemigo). */
+  winners?: number[];
   method?: WinMethod;
   first?: number;
   event?: string;
   /** Vida de cada asiento en cada momento de la partida. */
   lives: number[][];
+}
+
+/** Quiénes ganaron (nadie, si fue empate) y cómo. */
+export interface GameResult {
+  winners: number[];
+  method?: WinMethod;
 }
 
 const ARCHIVE_LIMIT = 200;
@@ -81,8 +78,9 @@ export function lifeSeries(game: Game): number[][] {
 
 export function archiveGame(
   game: Game,
-  result: { winner?: number; method?: WinMethod },
+  { winners, method }: GameResult,
   now: number,
+  event = game.event,
 ): ArchivedGame {
   const { counter } = game;
   return {
@@ -102,13 +100,18 @@ export function archiveGame(
         ...(game.turn > 0 ? { time: seatTime(game, index, now).game } : {}),
       };
     }),
-    ...(result.winner === undefined ? {} : { winner: result.winner }),
-    ...(result.winner !== undefined && result.method ? { method: result.method } : {}),
+    ...(winners.length ? { winner: winners[0] } : {}),
+    ...(winners.length > 1 ? { winners } : {}),
+    ...(winners.length && method ? { method } : {}),
     ...(game.first === undefined ? {} : { first: game.first }),
-    ...(game.event ? { event: game.event } : {}),
+    ...(event ? { event } : {}),
     lives: lifeSeries(game),
   };
 }
+
+/** Asientos que ganaron; vacío si fue empate. */
+export const winnersOf = ({ winner, winners }: ArchivedGame) =>
+  Array.isArray(winners) ? winners : winner === undefined ? [] : [winner];
 
 export const addToArchive = (archive: ArchivedGame[], game: ArchivedGame) =>
   [game, ...archive].slice(0, ARCHIVE_LIMIT);
@@ -145,7 +148,7 @@ export function tally(archive: ArchivedGame[], by: 'name' | 'commander'): Tally[
       if (!key) return;
       const row = rows.get(key) ?? { key, games: 0, wins: 0 };
       row.games += 1;
-      if (game.winner === seat) row.wins += 1;
+      if (winnersOf(game).includes(seat)) row.wins += 1;
       row.commander ??= player.commander;
       rows.set(key, row);
     });
@@ -175,5 +178,8 @@ export function knownPeople(archive: ArchivedGame[]): Person[] {
 /** Cuántas veces ganó quien jugó primero, entre las partidas donde se sabe. */
 export function firstPlayerWins(archive: ArchivedGame[]) {
   const known = archive.filter((game) => game.first !== undefined && game.winner !== undefined);
-  return { games: known.length, wins: known.filter((game) => game.first === game.winner).length };
+  return {
+    games: known.length,
+    wins: known.filter((game) => winnersOf(game).includes(game.first ?? -1)).length,
+  };
 }

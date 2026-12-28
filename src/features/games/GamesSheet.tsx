@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, Handshake, Trash2, Trophy } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Sheet } from '@/components/Sheet';
-import { firstPlayerWins, tally, type ArchivedGame } from '@/domain/archive';
+import { firstPlayerWins, tally, winnersOf, type ArchivedGame } from '@/domain/archive';
 import { SeatDot } from '@/features/counter/SeatDot';
 import { formatClock } from '@/features/counter/seats';
 import { LifeChart } from '@/features/games/LifeChart';
@@ -14,6 +14,7 @@ function GameCard({ game, onDelete }: { game: ArchivedGame; onDelete: () => void
   const t = useTexts();
   const [open, setOpen] = useState(false);
   const names = game.players.map((player, index) => player.name ?? t.player(index + 1));
+  const winners = winnersOf(game);
   const date = new Intl.DateTimeFormat(document.documentElement.lang, {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -37,7 +38,7 @@ function GameCard({ game, onDelete }: { game: ArchivedGame; onDelete: () => void
           <Trophy aria-hidden="true" />
         )}
         <span>
-          <b>{game.winner === undefined ? t.draw : t.won(names[game.winner])}</b>
+          <b>{winners.length ? t.won(winners.map((seat) => names[seat])) : t.draw}</b>
           <small>{[date, ...facts].join(' · ')}</small>
           {game.event && <small>{game.event}</small>}
         </span>

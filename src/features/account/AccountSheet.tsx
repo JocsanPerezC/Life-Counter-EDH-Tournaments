@@ -1,20 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { ExternalLink, LogOut, RefreshCw, Swords } from 'lucide-react';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ExternalLink, LogOut, RefreshCw } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
-import type { TournamentTable } from '@/domain/tournament';
+import type { TournamentDetail } from '@/domain/tournament';
+import { Tournaments } from '@/features/account/Tournaments';
 import type { AccountStore } from '@/features/account/useAccount';
 import { useTexts } from '@/i18n';
-import {
-  loadTable,
-  loadTournaments,
-  openSite,
-  signIn,
-  signInWithGoogle,
-  type MyTournament,
-  type SignInError,
-} from '@/lib/edh';
+import { openSite, signIn, signInWithGoogle, type SignInError } from '@/lib/edh';
 
 function SignIn({ onEntered }: { onEntered: () => Promise<boolean> }) {
   const t = useTexts();
@@ -96,98 +88,16 @@ function SignIn({ onEntered }: { onEntered: () => Promise<boolean> }) {
   );
 }
 
-type Loaded = { tournament: MyTournament; table: TournamentTable };
-
-function Tournaments({
-  ask,
-  onTable,
-}: {
-  /** Hay una partida empezada: cargar la mesa la reemplaza. */
-  ask: boolean;
-  onTable: (table: TournamentTable, event: string) => void;
-}) {
-  const t = useTexts();
-  const [list, setList] = useState<MyTournament[] | 'failed'>();
-  const [busy, setBusy] = useState<string>();
-  const [problem, setProblem] = useState<{ id: string; text: string }>();
-  const [pending, setPending] = useState<Loaded>();
-  useEffect(() => {
-    let active = true;
-    loadTournaments().then(
-      (found) => active && setList(found),
-      () => active && setList('failed'),
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-  const place = ({ tournament, table }: Loaded) =>
-    onTable(table, t.tableLabel(tournament.name, table.round, table.table));
-  const load = async (tournament: MyTournament) => {
-    setBusy(tournament.id);
-    setProblem(undefined);
-    const fail = (text: string) => setProblem({ id: tournament.id, text });
-    try {
-      const table = await loadTable(tournament);
-      if (table === 'missing') fail(t.tableMissing);
-      else if (table === 'private') fail(t.tablePrivate);
-      else if (ask) setPending({ tournament, table });
-      else place({ tournament, table });
-    } catch {
-      fail(t.signInErrors.network);
-    }
-    setBusy(undefined);
-  };
-  return (
-    <section>
-      <h3>{t.tournaments}</h3>
-      {!list && <p className="empty">{t.loading}</p>}
-      {list === 'failed' && <p className="problem">{t.signInErrors.network}</p>}
-      {Array.isArray(list) && !list.length && <p className="empty">{t.tournamentsEmpty}</p>}
-      {Array.isArray(list) &&
-        list.map((tournament) => (
-          <div className="card" key={tournament.id}>
-            <b>{tournament.name}</b>
-            <button
-              type="button"
-              className="button is-full"
-              disabled={busy !== undefined}
-              onClick={() => void load(tournament)}
-            >
-              <Swords aria-hidden="true" />
-              {busy === tournament.id ? t.loading : t.loadTable}
-            </button>
-            {problem?.id === tournament.id && (
-              <p className="problem" role="alert">
-                {problem.text}
-              </p>
-            )}
-          </div>
-        ))}
-      {Array.isArray(list) && list.length > 0 && <p className="hint">{t.tableNote}</p>}
-      {pending && (
-        <ConfirmDialog
-          title={t.loadTableTitle}
-          text={t.loadTableText}
-          action={t.loadTable}
-          onCancel={() => setPending(undefined)}
-          onConfirm={() => place(pending)}
-        />
-      )}
-    </section>
-  );
-}
-
 /** Entrar con la cuenta de EDH-Tournaments, o lo que trae esa cuenta. */
 export function AccountSheet({
   store: { account, failed, refresh, leave },
   started,
-  onTable,
+  onSeat,
   onClose,
 }: {
   store: AccountStore;
   started: boolean;
-  onTable: (table: TournamentTable, event: string) => void;
+  onSeat: (detail: TournamentDetail, chosen: string[]) => void;
   onClose: () => void;
 }) {
   const t = useTexts();
@@ -245,7 +155,7 @@ export function AccountSheet({
           ))}
         </ul>
       </section>
-      <Tournaments ask={started} onTable={onTable} />
+      <Tournaments ask={started} onSeat={onSeat} />
     </Sheet>
   );
 }

@@ -1,31 +1,40 @@
 import { useState } from 'react';
-import { Handshake, Trophy } from 'lucide-react';
+import { Send, Trophy } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
-import { WIN_METHODS, lifeSeries, suggestMethod, survivor, type WinMethod } from '@/domain/archive';
+import { lifeSeries, suggestMethod, survivor } from '@/domain/archive';
 import { elapsedAt, type Game } from '@/domain/game';
-import { SeatDot } from '@/features/counter/SeatDot';
+import { emptyDraft, isComplete, winnerCounts, type ResultDraft } from '@/domain/tournament';
 import { formatClock, seatName } from '@/features/counter/seats';
 import { LifeChart } from '@/features/games/LifeChart';
+import { ResultFields } from '@/features/games/ResultFields';
 import { useTexts } from '@/i18n';
 
-/** Cierra la partida: quién ganó, cómo, y la gráfica. */
+/** Cierra la partida: quién ganó, cómo, y la gráfica. La del torneo se envía al guardarla. */
 export function FinishSheet({
   game,
   onSave,
   onClose,
 }: {
   game: Game;
-  onSave: (result: { winner?: number; method?: WinMethod }) => void;
+  onSave: (draft: ResultDraft) => void;
   onClose: () => void;
 }) {
   const t = useTexts();
-  const [winner, setWinner] = useState<number | 'draw' | undefined>(() => survivor(game));
-  const [method, setMethod] = useState<WinMethod | undefined>(() => suggestMethod(game));
+  const { tournament, counter } = game;
+  const [draft, setDraft] = useState<ResultDraft>(() => {
+    const winner = survivor(game);
+    const method = suggestMethod(game);
+    return {
+      ...emptyDraft(counter.players),
+      ...(winner === undefined ? {} : { winners: [winner] }),
+      ...(method ? { method } : {}),
+    };
+  });
   const [duration] = useState(() => elapsedAt(game.clock, Date.now()));
   const [lives] = useState(() => lifeSeries(game));
-  const names = game.counter.seats.map((_, index) => seatName(game.counter, index, t));
+  const names = counter.seats.map((_, index) => seatName(counter, index, t));
   const facts = [
-    game.event,
+    tournament ? t.tableLabel(tournament.name, tournament.round, tournament.table) : game.event,
     game.turn > 0 && t.turn(game.turn),
     duration > 0 && formatClock(duration),
   ].filter(Boolean);
@@ -38,59 +47,15 @@ export function FinishSheet({
         <button
           type="button"
           className="button is-primary"
-          disabled={winner === undefined}
-          onClick={() => onSave(winner === 'draw' ? {} : { winner, method })}
+          disabled={!isComplete(draft, winnerCounts(tournament?.format, counter.players))}
+          onClick={() => onSave(draft)}
         >
-          <Trophy aria-hidden="true" />
-          {t.saveRematch}
+          {tournament ? <Send aria-hidden="true" /> : <Trophy aria-hidden="true" />}
+          {tournament ? t.sendResult : t.saveRematch}
         </button>
       }
     >
-      <section>
-        <h3>{t.whoWon}</h3>
-        <div className="grid-2" role="group" aria-label={t.whoWon}>
-          {names.map((name, index) => (
-            <button
-              key={index}
-              type="button"
-              className="button"
-              aria-pressed={winner === index}
-              onClick={() => setWinner(index)}
-            >
-              <SeatDot index={index} />
-              <span>{name}</span>
-            </button>
-          ))}
-          <button
-            type="button"
-            className="button"
-            aria-pressed={winner === 'draw'}
-            onClick={() => setWinner('draw')}
-          >
-            <Handshake aria-hidden="true" />
-            {t.draw}
-          </button>
-        </div>
-        {typeof winner === 'number' && (
-          <>
-            <h3>
-              {t.howWon} <small>({t.optional})</small>
-            </h3>
-            <div className="chips" role="group" aria-label={t.howWon}>
-              {WIN_METHODS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={method === option}
-                  onClick={() => setMethod((value) => (value === option ? undefined : option))}
-                >
-                  {t.methods[option]}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </section>
+      <ResultFields names={names} rules={tournament} draft={draft} onChange={setDraft} />
       <section>
         <LifeChart lives={lives} names={names} />
       </section>

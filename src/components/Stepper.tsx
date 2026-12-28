@@ -10,6 +10,7 @@ export function Stepper({
   value,
   display = String(value),
   min = 0,
+  max = Infinity,
   onChange,
   onRemove,
 }: {
@@ -19,6 +20,7 @@ export function Stepper({
   value: number;
   display?: string;
   min?: number;
+  max?: number;
   onChange: (delta: number) => void;
   /** Con esto, en el mínimo el botón de restar quita la fila. */
   onRemove?: () => void;
@@ -44,7 +46,12 @@ export function Stepper({
         {removes ? <Trash2 aria-hidden="true" /> : '−'}
       </button>
       <output aria-label={name}>{display}</output>
-      <button type="button" aria-label={t.increase(name)} onClick={() => onChange(1)}>
+      <button
+        type="button"
+        aria-label={t.increase(name)}
+        disabled={value >= max}
+        onClick={() => onChange(1)}
+      >
         +
       </button>
     </div>
