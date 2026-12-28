@@ -1,5 +1,5 @@
 # Revisa cada cambio y compila el APK de prueba para Android.
-# El APK queda en la página de la ejecución, en «Artifacts», como «life-counter-apk».
+# El APK queda en «Artifacts» y, si es de main, también en la versión de prueba (Releases).
 name: CI
 
 on:
@@ -67,3 +67,34 @@ jobs:
           name: life-counter-apk
           path: life-counter.apk
           if-no-files-found: error
+
+  release:
+    # Deja el APK de main en un enlace fijo, sin .zip ni cuenta:
+    # https://github.com/JocsanPerezC/Life-Counter-EDH-Tournaments/releases/download/prueba/life-counter.apk
+    name: Publicar versión de prueba
+    needs: android
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: life-counter-apk
+      - name: Crear o actualizar la versión
+        run: |
+          title="Versión de prueba (compilación $GITHUB_RUN_NUMBER)"
+          notes="Descarga **life-counter.apk** en tu celular Android (8 o más nuevo) y ábrelo para instalarlo. Android pedirá permiso para instalar apps de esta fuente.
+
+          Es una versión de prueba: puede tener errores. Esta página siempre tiene la más reciente."
+          if gh release view prueba > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/prueba" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release upload prueba life-counter.apk --clobber
+            gh release edit prueba --prerelease --title "$title" --notes "$notes"
+          else
+            gh release create prueba life-counter.apk --prerelease --target "$GITHUB_SHA" --title "$title" --notes "$notes"
+          fi

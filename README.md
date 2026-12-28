@@ -37,7 +37,9 @@ npm run dev
 
 ### APK
 
-GitHub lo compila en cada subida: **Actions → última ejecución → Artifacts → `life-counter-apk`**. Es una versión de prueba, firmada con `android/app/debug.keystore`. Esa llave es pública a propósito; la de Play Store será otra y no va al repositorio.
+**[Descargar life-counter.apk](https://github.com/JocsanPerezC/Life-Counter-EDH-Tournaments/releases/download/prueba/life-counter.apk)** (Android 8 o más nuevo).
+
+GitHub lo compila y lo publica en ese mismo enlace con cada subida a `main`. Es una versión de prueba, firmada con `android/app/debug.keystore`. Esa llave es pública a propósito; la de Play Store será otra y no va al repositorio.
 
 ## Estructura
 
