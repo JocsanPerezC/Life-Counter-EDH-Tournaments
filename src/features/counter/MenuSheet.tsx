@@ -1,0 +1,273 @@
+import { useState, type FormEvent } from 'react';
+import { Coins, Crown, Dices, HeartMinus, History, RotateCcw } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Sheet } from '@/components/Sheet';
+import { Stepper } from '@/components/Stepper';
+import { hasStarted, type Game } from '@/domain/game';
+import { layoutsFor, placeSeats, rowCount, type Layout } from '@/domain/layouts';
+import {
+  LIFE_OPTIONS,
+  MAX_STARTING_LIFE,
+  PLAYER_OPTIONS,
+  everyoneLoses,
+  type CounterState,
+} from '@/domain/lifeCounter';
+import { random } from '@/features/counter/chance';
+import { seatName } from '@/features/counter/seats';
+import { LANGUAGES, useTexts, type Language } from '@/i18n';
+import type { Settings } from '@/lib/settings';
+
+function LayoutPreview({ players, layout }: { players: number; layout: Layout }) {
+  const places = placeSeats(players, layout);
+  const rows = rowCount(places);
+  const height = (46 - (rows - 1) * 2) / rows;
+  return (
+    <svg viewBox="0 0 32 46" aria-hidden="true">
+      {places.map(({ row, column, wide }, index) => (
+        <rect
+          key={index}
+          x={column === 1 ? 0 : 17}
+          y={(row - 1) * (height + 2)}
+          width={wide ? 32 : 15}
+          height={height}
+          rx="2.5"
+        />
+      ))}
+    </svg>
+  );
+}
+
+type Restart = { players: number; startingLife: number };
+
+export function MenuSheet({
+  game,
+  settings,
+  onPlay,
+  onRestart,
+  onLayout,
+  onSettings,
+  onChooseFirst,
+  onHistory,
+  onClose,
+}: {
+  game: Game;
+  settings: Settings;
+  onPlay: (change: (counter: CounterState) => CounterState) => void;
+  onRestart: (players: number, startingLife: number) => void;
+  onLayout: (layout: Layout) => void;
+  onSettings: (settings: Settings) => void;
+  onChooseFirst: () => void;
+  onHistory: () => void;
+  onClose: () => void;
+}) {
+  const t = useTexts();
+  const { players, startingLife } = game.counter;
+  const [amount, setAmount] = useState(1);
+  const [result, setResult] = useState<{ id: number; label: string; value: string }>();
+  const [pending, setPending] = useState<Restart>();
+  const customLife = !LIFE_OPTIONS.includes(startingLife as 20);
+  const [otherLife, setOtherLife] = useState<string>();
+
+  const show = (label: string, value: string) =>
+    setResult((current) => ({ id: (current?.id ?? 0) + 1, label, value }));
+  // Reiniciar siempre avisa si hay algo que perder.
+  const restart = (next: Restart) => {
+    if (hasStarted(game)) setPending(next);
+    else onRestart(next.players, next.startingLife);
+  };
+  const useOtherLife = (event: FormEvent) => {
+    event.preventDefault();
+    const life = Number(otherLife);
+    if (!Number.isInteger(life) || life < 1 || life > MAX_STARTING_LIFE) return;
+    setOtherLife(undefined);
+    restart({ players, startingLife: life });
+  };
+  const loseLife = (except?: number) => {
+    onPlay((counter) => everyoneLoses(counter, amount, except));
+    onClose();
+  };
+
+  return (
+    <Sheet
+      title={t.menu}
+      onClose={onClose}
+      footer={
+        <div className="grid-2">
+          <button type="button" className="button" onClick={onHistory}>
+            <History aria-hidden="true" />
+            {t.history}
+          </button>
+          <button
+            type="button"
+            className="button is-danger"
+            onClick={() => restart({ players, startingLife })}
+          >
+            <RotateCcw aria-hidden="true" />
+            {t.newGame}
+          </button>
+        </div>
+      }
+    >
+      <section>
+        <h3>{t.everyone}</h3>
+        <Stepper
+          label={t.amount}
+          value={amount}
+          min={1}
+          onChange={(delta) => setAmount((value) => Math.max(1, value + delta))}
+        />
+        <div className="grid-2">
+          <button type="button" className="button" onClick={() => loseLife()}>
+            <HeartMinus aria-hidden="true" />
+            {t.allLose} {amount}
+          </button>
+          {game.active !== undefined && settings.turns && (
+            <button type="button" className="button" onClick={() => loseLife(game.active)}>
+              <span>
+                {t.rivalsLose} {amount}
+                <small>{t.rivalsOf(seatName(game.counter, game.active, t))}</small>
+              </span>
+            </button>
+          )}
+        </div>
+      </section>
+      <section>
+        <h3>{t.chance}</h3>
+        {result && (
+          <output className="chance-result" key={result.id}>
+            <span>{result.label}</span>
+            <strong>{result.value}</strong>
+          </output>
+        )}
+        <div className="grid-2">
+          {[6, 20].map((sides) => (
+            <button
+              key={sides}
+              type="button"
+              className="button"
+              onClick={() => show(t.die(sides), String(random(sides)))}
+            >
+              <Dices aria-hidden="true" />
+              {t.die(sides)}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="button"
+            onClick={() => show(t.coin, random(2) === 1 ? t.heads : t.tails)}
+          >
+            <Coins aria-hidden="true" />
+            {t.coin}
+          </button>
+          <button type="button" className="button" onClick={onChooseFirst}>
+            <Crown aria-hidden="true" />
+            {t.start}
+          </button>
+        </div>
+      </section>
+      <section>
+        <h3>{t.players}</h3>
+        <div className="segments" role="group" aria-label={t.players}>
+          {PLAYER_OPTIONS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === players}
+              onClick={() => option !== players && restart({ players: option, startingLife })}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+        <h3>{t.startingLife}</h3>
+        <div className="segments" role="group" aria-label={t.startingLife}>
+          {LIFE_OPTIONS.map((life) => (
+            <button
+              key={life}
+              type="button"
+              aria-pressed={life === startingLife}
+              onClick={() => life !== startingLife && restart({ players, startingLife: life })}
+            >
+              {life}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={customLife}
+            aria-expanded={otherLife !== undefined}
+            onClick={() => setOtherLife((value) => (value === undefined ? '' : undefined))}
+          >
+            {customLife ? startingLife : t.other}
+          </button>
+        </div>
+        {otherLife !== undefined && (
+          <form className="field is-inline" onSubmit={useOtherLife}>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_STARTING_LIFE}
+              required
+              autoFocus
+              aria-label={t.otherLife}
+              value={otherLife}
+              onChange={(event) => setOtherLife(event.target.value)}
+            />
+            <button type="submit" className="button is-primary">
+              {t.apply}
+            </button>
+          </form>
+        )}
+        <h3>{t.layout}</h3>
+        <div className="segments is-layouts" role="group" aria-label={t.layout}>
+          {layoutsFor(players).map((layout) => (
+            <button
+              key={layout}
+              type="button"
+              aria-label={t.layouts[layout]}
+              aria-pressed={layout === game.layout}
+              onClick={() => onLayout(layout)}
+            >
+              <LayoutPreview players={players} layout={layout} />
+            </button>
+          ))}
+        </div>
+      </section>
+      <section>
+        <h3>{t.settings}</h3>
+        {(['turns', 'vibration'] as const).map((key) => (
+          <label className="switch" key={key}>
+            <span>{t[`${key}Setting`]}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={settings[key]}
+              onChange={(event) => onSettings({ ...settings, [key]: event.target.checked })}
+            />
+          </label>
+        ))}
+        <div className="segments" role="group" aria-label={t.language}>
+          {(Object.keys(LANGUAGES) as Language[]).map((language) => (
+            <button
+              key={language}
+              type="button"
+              aria-pressed={language === settings.language}
+              onClick={() => onSettings({ ...settings, language })}
+            >
+              {LANGUAGES[language].name}
+            </button>
+          ))}
+        </div>
+      </section>
+      {pending && (
+        <ConfirmDialog
+          title={t.newGameTitle}
+          text={t.newGameText}
+          action={t.newGameConfirm}
+          onCancel={() => setPending(undefined)}
+          onConfirm={() => onRestart(pending.players, pending.startingLife)}
+        />
+      )}
+    </Sheet>
+  );
+}

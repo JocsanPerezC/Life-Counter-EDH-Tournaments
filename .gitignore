@@ -1,0 +1,12 @@
+node_modules
+dist
+*.local
+*.log
+.DS_Store
+.idea
+.vscode/*
+
+# Llave de publicación de Play Store: nunca va al repositorio.
+*.jks
+release.keystore
+keystore.properties

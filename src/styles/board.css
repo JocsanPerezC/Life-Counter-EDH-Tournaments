@@ -1,0 +1,245 @@
+/* La mesa: el teléfono va en el centro y cada asiento mira a su jugador. */
+.counter {
+  height: 100dvh;
+  padding: calc(0.5rem + var(--safe-top)) calc(0.5rem + var(--safe-right))
+    calc(0.5rem + var(--safe-bottom)) calc(0.5rem + var(--safe-left));
+}
+.board {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.seat {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  border: 2px solid var(--ink);
+  border-radius: 1.4rem;
+  background: var(--seat-color);
+  color: #fff;
+  transition:
+    filter 200ms ease,
+    opacity 200ms ease;
+}
+.seat.is-active::after,
+.seat.is-highlighted::after {
+  position: absolute;
+  inset: 3px;
+  border: 4px solid var(--turn);
+  border-radius: 1.1rem;
+  content: '';
+  pointer-events: none;
+}
+.seat.is-out {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.seat__face {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 100cqw;
+  height: 100cqh;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  transform: translate(-50%, -50%) rotate(var(--rotation));
+}
+.seat__face.is-sideways {
+  width: 100cqh;
+  height: 100cqw;
+}
+.seat__art {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+  /* Oscurece cualquier arte lo suficiente para leer el blanco encima. */
+  filter: brightness(0.48);
+  pointer-events: none;
+}
+.seat__half {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 clamp(0.75rem, 8cqmin, 2rem);
+  border: 0;
+  background: transparent;
+  font-size: clamp(1.8rem, 20cqmin, 3.4rem);
+  font-weight: 700;
+}
+.seat__half.is-plus {
+  justify-content: flex-end;
+}
+.seat__half span {
+  opacity: 0.75;
+}
+.seat__half:active {
+  background: rgb(255 255 255 / 0.16);
+}
+.seat__half:focus-visible {
+  outline-color: #fff;
+  outline-offset: -8px;
+}
+.seat__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  pointer-events: none;
+}
+.seat__name {
+  position: relative;
+  max-width: 62%;
+  overflow: hidden;
+  padding: 0.2rem 0.85rem;
+  border: 0;
+  border-radius: 99px;
+  background: rgb(17 17 17 / 0.4);
+  font-size: 1rem;
+  font-weight: 700;
+  pointer-events: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat__name:focus-visible {
+  outline-color: #fff;
+}
+.seat__commander {
+  max-width: 62%;
+  overflow: hidden;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat__life {
+  position: relative;
+}
+.seat__life strong {
+  display: block;
+  font-size: clamp(2.6rem, 44cqmin, 7.6rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+}
+.seat__life em {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.4rem);
+  padding: 0.05rem 0.5rem;
+  border-radius: 99px;
+  background: rgb(17 17 17 / 0.45);
+  font-size: 1rem;
+  font-style: normal;
+  font-weight: 700;
+  transform: translateY(-50%);
+}
+.seat__marks {
+  display: flex;
+  max-width: 78%;
+  min-height: 1.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seat__marks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 99px;
+  background: rgb(17 17 17 / 0.4);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.seat__marks svg {
+  width: 1em;
+  height: 1em;
+}
+.seat__turn {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.8rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 99px;
+  background: var(--turn);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+/* Asiento bajito: el nombre y las marcas quedan arriba y abajo a la izquierda. */
+.seat.is-compact .seat__name {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.6rem;
+  max-width: 45%;
+}
+.seat.is-compact .seat__commander {
+  display: none;
+}
+.seat.is-compact .seat__marks {
+  position: absolute;
+  bottom: 0.3rem;
+  max-width: 95%;
+}
+.seat.is-compact .seat__life strong {
+  font-size: clamp(2.4rem, 52cqh, 6rem);
+}
+
+.center-bar {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.5rem;
+}
+.center-bar button {
+  display: flex;
+  min-width: 3.4rem;
+  height: 3.1rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+  background: var(--paper);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-weight: 700;
+}
+.center-bar button:active:not(:disabled) {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+.center-bar button:disabled svg {
+  opacity: 0.35;
+}
+.center-bar button.is-wide {
+  min-width: 0;
+  flex: 1;
+}
+.center-bar button.is-primary {
+  background: var(--primary);
+}
+.center-bar svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+}
+.center-bar span {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.center-bar .is-paused {
+  opacity: 0.6;
+  text-decoration: line-through;
+}

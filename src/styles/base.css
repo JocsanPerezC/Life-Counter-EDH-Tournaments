@@ -1,0 +1,70 @@
+/* Colores y formas de EDH-Tournaments (docs/design-system.md de ese repositorio). */
+:root {
+  --background: #fcfaec;
+  --ink: #111;
+  --ink-soft: #514d45;
+  --paper: #fffdf7;
+  --card: #fff;
+  --primary: #21b876;
+  --accent: #3d5afb;
+  --accent-soft: #e9edff;
+  --danger: #c1272d;
+  --good: #147548;
+  --highlight: #fff6cb;
+  --turn: #f5c84c;
+  --border: #ded6c5;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  color: var(--ink);
+  background: var(--background);
+  font-family: 'Fredoka Variable', system-ui, sans-serif;
+  font-weight: 500;
+  -webkit-text-size-adjust: 100%;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
