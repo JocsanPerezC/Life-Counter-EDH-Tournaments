@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { Biohazard, Castle, Crown, Gem, Skull, Sparkles, Swords, Zap } from 'lucide-react';
+import {
+  Biohazard,
+  Castle,
+  Crown,
+  Gem,
+  Radiation,
+  Skull,
+  Sparkles,
+  Swords,
+  Zap,
+} from 'lucide-react';
 import type { SeatPlace } from '@/domain/layouts';
 import { TAX_STEP, highestCommanderDamage, outReason, type SeatState } from '@/domain/lifeCounter';
 import { SEAT_COLORS, shortCommander } from '@/features/counter/seats';
@@ -7,6 +17,9 @@ import { useTexts } from '@/i18n';
 
 const HOLD_DELAY = 450;
 const HOLD_REPEAT = 600;
+/** Desde aquí el golpe sacude el asiento, y con esta vida o menos el número late. */
+const HARD_HIT = 5;
+const LOW_LIFE = 5;
 
 /** Un asiento: vida, marcas y las mitades − y + (mantener presionado va de 10 en 10). */
 export function Seat({
@@ -39,6 +52,9 @@ export function Seat({
 }) {
   const t = useTexts();
   const [recent, setRecent] = useState(0);
+  // El último cambio de vida, venga de aquí o de otra hoja, para animarlo hacia arriba o abajo.
+  const [shown, setShown] = useState({ life: seat.life, step: 0 });
+  if (shown.life !== seat.life) setShown({ life: seat.life, step: seat.life - shown.life });
   const recentTimer = useRef<number>(undefined);
   const holdTimer = useRef<number>(undefined);
   const held = useRef(false);
@@ -101,6 +117,7 @@ export function Seat({
       label: t.experience,
       value: String(seat.experience),
     },
+    { on: seat.rad > 0, icon: <Radiation />, label: t.rad, value: String(seat.rad) },
   ].filter((mark) => mark.on);
 
   const classes = [
@@ -109,6 +126,7 @@ export function Seat({
     highlighted && 'is-highlighted',
     out && 'is-out',
     compact && 'is-compact',
+    !out && seat.life <= LOW_LIFE && 'is-low',
   ];
   return (
     <section
@@ -116,6 +134,7 @@ export function Seat({
       style={
         {
           '--seat-color': SEAT_COLORS[index],
+          '--order': index,
           gridRow,
           gridColumn: place.wide ? '1 / -1' : place.column,
         } as CSSProperties
@@ -140,7 +159,17 @@ export function Seat({
         >
           <span aria-hidden="true">+</span>
         </button>
-        <div className="seat__center">
+        {shown.step !== 0 && (
+          <span
+            key={shown.life}
+            className={`seat__flash ${shown.step > 0 ? 'is-up' : 'is-down'}`}
+            aria-hidden="true"
+          />
+        )}
+        <div
+          key={shown.step <= -HARD_HIT ? `hit-${shown.life}` : 'calm'}
+          className={`seat__center${shown.step <= -HARD_HIT ? ' is-hit' : ''}`}
+        >
           <button
             type="button"
             className="seat__name"
@@ -152,22 +181,32 @@ export function Seat({
           {seat.commander && (
             <span className="seat__commander">{shortCommander(seat.commander.name)}</span>
           )}
-          <div className="seat__life">
-            <strong aria-live="polite">{seat.life}</strong>
+          <div className="seat__life" aria-live="polite">
+            <strong
+              key={seat.life}
+              className={shown.step ? (shown.step > 0 ? 'is-up' : 'is-down') : undefined}
+            >
+              {seat.life}
+            </strong>
             {recent !== 0 && (
-              <em aria-hidden="true">{recent > 0 ? `+${recent}` : `−${-recent}`}</em>
+              <em key={recent} aria-hidden="true">
+                {recent > 0 ? `+${recent}` : `−${-recent}`}
+              </em>
             )}
           </div>
           <ul className="seat__marks">
             {out && (
-              <li>
+              <li className="seat__out">
                 <Skull aria-hidden="true" />
                 {t.out[out]}
               </li>
             )}
             {!out &&
               marks.map((mark) => (
-                <li key={mark.label} aria-label={`${mark.label} ${mark.value}`.trim()}>
+                <li
+                  key={`${mark.label}-${mark.value}`}
+                  aria-label={`${mark.label} ${mark.value}`.trim()}
+                >
                   {mark.icon}
                   {mark.value}
                 </li>

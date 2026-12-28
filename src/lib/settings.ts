@@ -6,6 +6,7 @@ export interface Settings {
   /** Muestra los turnos y el reloj en la franja del centro. */
   turns: boolean;
   vibration: boolean;
+  animations: boolean;
 }
 
 export const SETTINGS_KEY = 'life-counter.settings';
@@ -17,5 +18,6 @@ export function loadSettings(): Settings {
       saved.language === 'es' || saved.language === 'en' ? saved.language : deviceLanguage(),
     turns: saved.turns !== false,
     vibration: saved.vibration !== false,
+    animations: saved.animations !== false,
   };
 }

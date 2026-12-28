@@ -3,6 +3,9 @@ import type { CounterState } from '@/domain/lifeCounter';
 
 export const SEAT_COLORS = ['#3d5afb', '#c1272d', '#17804f', '#5b1fe0', '#b84d10', '#0b7272'];
 
+/** Los mismos asientos en la gráfica: tonos que se distinguen en líneas finas y con daltonismo. */
+export const CHART_COLORS = ['#3d5afb', '#c1272d', '#1fa368', '#5b1fe0', '#c96a10', '#008f8f'];
+
 export const seatName = (counter: CounterState, index: number, t: Texts) =>
   counter.seats[index]?.name ?? t.player(index + 1);
 

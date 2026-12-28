@@ -6,6 +6,11 @@ export function vibrate(milliseconds: number) {
   navigator.vibrate?.(milliseconds);
 }
 
+/** Sin animaciones: porque lo pide el sistema o por el ajuste de la app (App.tsx lo marca). */
+export const motionOff = () =>
+  document.documentElement.dataset.animations === 'off' ||
+  Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
 /** Evita que la pantalla se apague. En Android lo hace también MainActivity. */
 export function useWakeLock() {
   useEffect(() => {

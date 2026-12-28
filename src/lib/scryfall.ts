@@ -5,6 +5,10 @@ import type { Commander } from '@/domain/lifeCounter';
 type Face = { image_uris?: { art_crop?: string }; artist?: string };
 type Card = Face & { name: string; card_faces?: Face[] };
 
+/** El arte de un comandante del que solo se sabe el nombre. */
+export const findCommander = async (name: string): Promise<Commander | undefined> =>
+  (await searchCommanders(`!"${name.replaceAll('"', '')}"`))[0];
+
 export async function searchCommanders(query: string, signal?: AbortSignal): Promise<Commander[]> {
   const params = new URLSearchParams({ q: `${query} is:commander`, order: 'edhrec' });
   const response = await fetch(`https://api.scryfall.com/cards/search?${params}`, { signal });

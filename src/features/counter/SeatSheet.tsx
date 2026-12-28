@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Biohazard, Castle, Crown, Gem, SkipForward, Sparkles, Zap } from 'lucide-react';
+import { Biohazard, Castle, Crown, Gem, Radiation, SkipForward, Sparkles, Zap } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
+import type { Person } from '@/domain/archive';
 import {
   COMMANDER_DAMAGE_LIMIT,
   SEAT_NAME_LIMIT,
@@ -17,9 +18,12 @@ import {
   type CounterState,
 } from '@/domain/lifeCounter';
 import { CommanderPicker } from '@/features/counter/CommanderPicker';
+import { PeoplePicker } from '@/features/counter/PeoplePicker';
 import { SeatDot } from '@/features/counter/SeatDot';
 import { seatName } from '@/features/counter/seats';
 import { useTexts } from '@/i18n';
+import type { Account } from '@/lib/edh';
+import { findCommander } from '@/lib/scryfall';
 
 const COMMANDERS = [0, 1] as const;
 
@@ -28,14 +32,22 @@ export function SeatSheet({
   index,
   counter,
   rotation,
+  account,
+  known,
   onPlay,
+  onSwap,
   onGiveTurn,
   onClose,
 }: {
   index: number;
   counter: CounterState;
   rotation: number;
+  account: Account | null;
+  /** Con quién ya se jugó en este celular. */
+  known: Person[];
   onPlay: (change: (counter: CounterState) => CounterState) => void;
+  /** Sin definir si la partida ya empezó. */
+  onSwap?: (other: number) => void;
   /** Sin definir si ya es su turno o si los turnos están apagados. */
   onGiveTurn?: () => void;
   onClose: () => void;
@@ -46,6 +58,22 @@ export function SeatSheet({
   const [draft, setDraft] = useState(seat.name ?? '');
   const out = outReason(seat);
   const rivals = counter.seats.map((_, rival) => rival).filter((rival) => rival !== index);
+  const seatPerson = ({ name, commander }: Person) => {
+    setDraft(name);
+    onPlay((state) => setCommander(renameSeat(state, index, name), index, commander));
+    // Los amigos llegan sin arte: se busca aparte y, si no hay conexión, queda el nombre.
+    if (commander && !commander.image)
+      void findCommander(commander.name).then(
+        (found) =>
+          found &&
+          onPlay((state) =>
+            state.seats[index]?.commander?.name === commander.name
+              ? setCommander(state, index, found)
+              : state,
+          ),
+        () => undefined,
+      );
+  };
   return (
     <Sheet
       title={seatName(counter, index, t)}
@@ -127,6 +155,12 @@ export function SeatSheet({
           value={seat.experience}
           onChange={(delta) => onPlay((state) => changeCount(state, index, 'experience', delta))}
         />
+        <Stepper
+          label={t.rad}
+          icon={<Radiation aria-hidden="true" />}
+          value={seat.rad}
+          onChange={(delta) => onPlay((state) => changeCount(state, index, 'rad', delta))}
+        />
         <div className="grid-2">
           {(['monarch', 'initiative'] as const).map((token) => (
             <button
@@ -143,6 +177,25 @@ export function SeatSheet({
         </div>
       </section>
       <section>
+        <PeoplePicker
+          account={account}
+          known={known}
+          seated={counter.seats.flatMap(({ name }) => (name ? [name] : []))}
+          onPick={seatPerson}
+        />
+        {onSwap && (
+          <>
+            <h3>{t.swapWith}</h3>
+            <div className="chips">
+              {rivals.map((rival) => (
+                <button key={rival} type="button" onClick={() => onSwap(rival)}>
+                  <SeatDot index={rival} />
+                  {seatName(counter, rival, t)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <h3>{t.commander}</h3>
         <div className="field">
           <label>

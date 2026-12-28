@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { archiveGame, knownPeople, survivor, type WinMethod } from '@/domain/archive';
 import {
   giveTurn,
+  hasStarted,
   newGame,
   passTurn,
   play,
@@ -12,7 +14,10 @@ import {
   type Game,
 } from '@/domain/game';
 import { placeSeats, rowCount, turnOrder } from '@/domain/layouts';
-import { changeLife, freshCounter, type CounterState } from '@/domain/lifeCounter';
+import { changeLife, freshCounter, swapPeople, type CounterState } from '@/domain/lifeCounter';
+import type { TournamentTable } from '@/domain/tournament';
+import { AccountSheet } from '@/features/account/AccountSheet';
+import { useAccount } from '@/features/account/useAccount';
 import { CenterBar } from '@/features/counter/CenterBar';
 import { random } from '@/features/counter/chance';
 import { HistorySheet } from '@/features/counter/HistorySheet';
@@ -22,6 +27,10 @@ import { SeatSheet } from '@/features/counter/SeatSheet';
 import { seatName } from '@/features/counter/seats';
 import { useRoulette } from '@/features/counter/useRoulette';
 import { useSheet } from '@/features/counter/useSheet';
+import { Celebration } from '@/features/games/Celebration';
+import { FinishSheet } from '@/features/games/FinishSheet';
+import { GamesSheet } from '@/features/games/GamesSheet';
+import { useArchive } from '@/features/games/useArchive';
 import { useTexts } from '@/i18n';
 import { useWakeLock, vibrate } from '@/lib/device';
 import type { Settings } from '@/lib/settings';
@@ -46,6 +55,12 @@ export function CounterScreen({
   const [announcement, setAnnouncement] = useState('');
   // Cambia al deshacer o reiniciar: los asientos olvidan el «−3» que estaban mostrando.
   const [round, setRound] = useState(0);
+  // Los asientos entran repartidos al empezar una partida, pero no al deshacer.
+  const [dealing, setDealing] = useState(true);
+  const [celebrating, setCelebrating] = useState<string>();
+  const endCelebration = useCallback(() => setCelebrating(undefined), []);
+  const { archive, save, remove } = useArchive();
+  const accountStore = useAccount();
   useWakeLock();
   useEffect(() => writeStored(GAME_KEY, game), [game]);
 
@@ -60,9 +75,27 @@ export function CounterScreen({
     const now = Date.now();
     setGame((current) => play(current, next, now));
   };
-  const jump = (next: (current: Game) => Game) => {
+  const jump = (next: (current: Game) => Game, deal = false) => {
     setGame(next);
+    setDealing(deal);
     setRound((value) => value + 1);
+  };
+  const finish = (result: { winner?: number; method?: WinMethod }) => {
+    save(archiveGame(game, result, Date.now()));
+    setCelebrating(
+      result.winner === undefined ? t.draw : t.won(seatName(counter, result.winner, t)),
+    );
+    tap(80);
+    jump((current) => restartGame(current), true);
+    close();
+  };
+  const loadTable = ({ people }: TournamentTable, event: string) => {
+    const seats = people.map((person) => ({ ...person, partner: false }));
+    jump(
+      (current) => ({ ...newGame(freshCounter(people.length, 40, seats), current.layout), event }),
+      true,
+    );
+    close();
   };
   const turnTo = (seat: number) => {
     const now = Date.now();
@@ -87,7 +120,7 @@ export function CounterScreen({
         {announcement}
       </p>
       <div
-        className="board"
+        className={`board${dealing ? ' is-dealing' : ''}`}
         style={{
           gridTemplateRows: `repeat(${barAfter}, minmax(0, 1fr)) auto${
             rows > barAfter ? ` repeat(${rows - barAfter}, minmax(0, 1fr))` : ''
@@ -119,6 +152,8 @@ export function CounterScreen({
           turns={settings.turns}
           gridRow={barAfter + 1}
           busy={spinning}
+          ended={survivor(game) !== undefined}
+          onFinish={() => open({ kind: 'finish' })}
           onUndo={() => {
             tap();
             jump(undo);
@@ -137,12 +172,26 @@ export function CounterScreen({
           onMenu={() => open({ kind: 'menu' })}
         />
       </div>
+      {celebrating !== undefined && <Celebration text={celebrating} onEnd={endCelebration} />}
 
       {sheet?.kind === 'seat' && counter.seats[sheet.index] && (
         <SeatSheet
           index={sheet.index}
           counter={counter}
           rotation={places[sheet.index].rotation}
+          account={accountStore.account}
+          known={knownPeople(archive)}
+          onSwap={
+            hasStarted(game)
+              ? undefined
+              : (other) => {
+                  jump((current) => ({
+                    ...current,
+                    counter: swapPeople(current.counter, sheet.index, other),
+                  }));
+                  close();
+                }
+          }
           onPlay={change}
           onGiveTurn={
             settings.turns && game.active !== sheet.index
@@ -161,13 +210,14 @@ export function CounterScreen({
           settings={settings}
           onPlay={change}
           onRestart={(players, startingLife) => {
-            jump((current) => restartGame(current, players, startingLife));
+            jump((current) => restartGame(current, players, startingLife), true);
             close();
           }}
           onLayout={(next) => setGame((current) => ({ ...current, layout: next }))}
           onSettings={onSettings}
           onChooseFirst={chooseFirst}
-          onHistory={() => open({ kind: 'history' })}
+          account={accountStore.account}
+          onOpen={(kind) => open({ kind })}
           onClose={close}
         />
       )}
@@ -176,6 +226,18 @@ export function CounterScreen({
           game={game}
           onUndo={() => jump(undo)}
           onRewind={(id) => jump((current) => rewindTo(current, id))}
+          onClose={close}
+        />
+      )}
+      {sheet?.kind === 'finish' && <FinishSheet game={game} onSave={finish} onClose={close} />}
+      {sheet?.kind === 'games' && (
+        <GamesSheet archive={archive} onDelete={remove} onClose={close} />
+      )}
+      {sheet?.kind === 'account' && (
+        <AccountSheet
+          store={accountStore}
+          started={hasStarted(game)}
+          onTable={loadTable}
           onClose={close}
         />
       )}

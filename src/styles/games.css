@@ -1,0 +1,277 @@
+/* Partidas guardadas, gráfica, cuenta y celebración. */
+.hint {
+  margin: 0.5rem 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.problem {
+  margin: 0.4rem 0;
+  color: var(--danger);
+  line-height: 1.3;
+}
+.button.is-full {
+  width: 100%;
+  margin-block: 0.25rem;
+}
+.button.is-row {
+  grid-column: 1 / -1;
+}
+.button.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+.sheet__body h3 small {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.sheet__body > .is-tabs,
+.sheet__body > .is-full {
+  grid-column: 1 / -1;
+}
+.is-tabs {
+  margin-bottom: 0.7rem;
+}
+.is-tabs button {
+  flex: 1 1 auto;
+}
+.segments.is-dice {
+  margin-bottom: 0.5rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.chips button {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.9rem;
+  border: 1.5px solid var(--border);
+  border-radius: 99px;
+  background: var(--card);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.chips button[aria-pressed='true'],
+.chips button.is-me {
+  border-color: var(--ink);
+  background: var(--highlight);
+}
+.results.is-decks {
+  max-height: 17rem;
+  margin-top: 0.5rem;
+  overflow-y: auto;
+}
+.results small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.results__row {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.35rem;
+  border: 1.5px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--card);
+}
+.results__row > .seat-dot {
+  margin-left: 0.4rem;
+}
+.results__row > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.results__row > b {
+  font-variant-numeric: tabular-nums;
+}
+.cards {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  margin-bottom: 0.5rem;
+  padding: 0.75rem;
+  border: 1.5px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+}
+.cards .card {
+  margin: 0;
+  padding: 0;
+}
+.card__head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 1rem;
+  background: transparent;
+  text-align: left;
+}
+.card__head > span {
+  min-width: 0;
+  flex: 1;
+}
+.card__head small {
+  display: block;
+  color: var(--ink-soft);
+}
+.card__head svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  flex: none;
+}
+.card__arrow {
+  transition: rotate 200ms ease;
+}
+.card__head[aria-expanded='true'] .card__arrow {
+  rotate: 180deg;
+}
+.card__body {
+  padding: 0 0.75rem 0.75rem;
+}
+
+.chart {
+  margin: 1rem 0 0;
+}
+.chart figcaption {
+  margin-bottom: 0.4rem;
+  font-weight: 700;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--card);
+}
+.chart__grid line {
+  stroke: #ebe6d9;
+}
+.chart__grid text {
+  fill: var(--ink-soft);
+  font-size: 9px;
+  dominant-baseline: middle;
+  text-anchor: end;
+}
+.chart__cursor {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+}
+.chart__line {
+  transition: opacity 150ms ease;
+}
+.chart__line.is-faded {
+  opacity: 0.16;
+}
+.chart__line polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.chart__line circle {
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.chart input {
+  width: 100%;
+  height: 2.2rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.chart__legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chart__legend button {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.6rem;
+  border: 1.5px solid transparent;
+  border-radius: 0.7rem;
+  background: transparent;
+  text-align: left;
+}
+.chart__legend button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--card);
+}
+.chart__legend i {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+  border-radius: 50%;
+}
+.chart__legend span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chart__legend b {
+  font-variant-numeric: tabular-nums;
+}
+
+.celebration {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  pointer-events: none;
+}
+.celebration > div {
+  display: grid;
+  max-width: 85vw;
+  justify-items: center;
+  padding: 1.1rem 1.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 1.4rem;
+  background: var(--turn);
+  box-shadow: 4px 5px 0 var(--ink);
+  text-align: center;
+}
+.celebration svg {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.celebration strong {
+  font-size: 1.9rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.celebration i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.65rem;
+  height: 1rem;
+  border-radius: 0.15rem;
+}
+.center-bar button.is-winner {
+  background: var(--turn);
+}

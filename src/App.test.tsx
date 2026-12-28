@@ -1,6 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import * as edh from '@/lib/edh';
+
+vi.mock('@/lib/edh', () => ({
+  signIn: vi.fn(),
+  signOut: vi.fn(async () => undefined),
+  loadAccount: vi.fn(),
+  loadTournaments: vi.fn(async () => []),
+  loadTable: vi.fn(),
+  openGoogle: vi.fn(),
+  openSite: vi.fn(),
+  finishGoogle: vi.fn(),
+}));
 
 // jsdom puede no traer las ventanas modales nativas.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -112,5 +124,135 @@ describe('la mesa', () => {
     expect(document.documentElement.lang).toBe('en');
     expect(screen.queryByRole('button', { name: 'Who goes first?' })).toBeNull();
     expect(screen.getByRole('button', { name: 'History' })).toBeInTheDocument();
+  });
+});
+
+describe('terminar la partida', () => {
+  it('guarda quién ganó, empieza la revancha y la muestra en la lista', () => {
+    render(<App />);
+    tap('Menú');
+    expect(screen.getByRole('button', { name: 'Terminar partida' })).toBeDisabled();
+    tap('Cerrar');
+    tap('Restar vida a Jugador 2');
+    tap('Menú');
+    tap('Terminar partida');
+    expect(screen.getByRole('button', { name: 'Guardar y revancha' })).toBeDisabled();
+    tap('Jugador 3');
+    tap('Combo');
+    tap('Guardar y revancha');
+    expect(screen.getByText('¡Ganó Jugador 3!')).toBeInTheDocument();
+    expect(life('Jugador 2')).toBe('40');
+    cleanup();
+    render(<App />);
+    tap('Menú');
+    tap('Partidas guardadas');
+    tap(/¡Ganó Jugador 3!.*Combo/);
+    tap('Borrar esta partida');
+    tap('Borrar');
+    expect(screen.getByText(/Al terminar una partida/)).toBeInTheDocument();
+  });
+
+  it('cuando queda una sola persona la ofrece como ganadora', () => {
+    render(<App />);
+    tap('Menú');
+    tap('2');
+    tap('Ficha de Jugador 1');
+    for (let hit = 0; hit < 10; hit++) tap('Sumar a Veneno');
+    tap('Cerrar');
+    tap('Terminar partida');
+    expect(screen.getByRole('button', { name: 'Jugador 2', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Veneno', pressed: true })).toBeInTheDocument();
+  });
+
+  it('cambia de lugar solo antes de empezar', () => {
+    render(<App />);
+    tap('Ficha de Jugador 1');
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ana' } });
+    tap('Jugador 3');
+    tap('Ficha de Ana');
+    expect(screen.getByText('Cambiar de lugar con')).toBeInTheDocument();
+    tap('Sumar a Jugador 1');
+    expect(screen.queryByText('Cambiar de lugar con')).toBeNull();
+  });
+});
+
+describe('la cuenta de EDH-Tournaments', () => {
+  const account = {
+    id: 'yo',
+    nickname: 'Ana',
+    decks: [{ id: 'm1', name: 'Mazo azul', commander: { name: 'Talrand', image: 'https://x/t' } }],
+    friends: [{ name: 'Luis' }],
+  };
+  const flush = () => act(async () => undefined);
+
+  it('sin cuenta no se conecta a nada', () => {
+    vi.useFakeTimers();
+    render(<App />);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(edh.loadAccount).not.toHaveBeenCalled();
+  });
+
+  it('entra, sienta a la persona con su mazo y sale', async () => {
+    vi.mocked(edh.signIn).mockResolvedValueOnce('credentials').mockResolvedValueOnce(undefined);
+    vi.mocked(edh.loadAccount).mockResolvedValue(account);
+    render(<App />);
+    tap('Menú');
+    tap(/^Iniciar sesión/);
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: ' ana@example.com ' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'secreta' } });
+    tap('Iniciar sesión');
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent('no coinciden');
+    tap('Iniciar sesión');
+    await flush();
+    expect(edh.signIn).toHaveBeenLastCalledWith('ana@example.com', 'secreta');
+    expect(screen.getByText('1 mazo · 1 amigo')).toBeInTheDocument();
+    tap('Cerrar');
+    tap('Ficha de Jugador 1');
+    tap('Ana (tú)');
+    tap(/Mazo azul/);
+    tap('Cerrar');
+    tap('Ficha de Jugador 2');
+    tap('Luis');
+    tap('Cerrar');
+    expect(screen.getByRole('region', { name: 'Ana' })).toHaveTextContent('Talrand');
+    expect(screen.getByRole('region', { name: 'Luis' })).toBeInTheDocument();
+    tap('Menú');
+    tap(/^Ana/);
+    tap('Cerrar sesión');
+    await flush();
+    expect(localStorage.getItem('life-counter.account')).toBe('null');
+  });
+
+  it('carga la mesa del torneo y avisa si reemplaza una partida', async () => {
+    localStorage.setItem('life-counter.account', JSON.stringify(account));
+    vi.mocked(edh.loadTournaments).mockResolvedValue([
+      { id: 't', name: 'Liga', slug: 'liga', participant: 'Ana' },
+    ]);
+    vi.mocked(edh.loadTable)
+      .mockResolvedValueOnce('missing')
+      .mockResolvedValue({
+        round: 2,
+        table: 1,
+        people: [{ name: 'Ana' }, { name: 'Luis' }, { name: 'Sofi' }],
+      });
+    render(<App />);
+    tap('Restar vida a Jugador 1');
+    tap('Menú');
+    tap(/^Ana/);
+    await flush();
+    tap('Cargar mi mesa');
+    await flush();
+    expect(screen.getByRole('alert')).toHaveTextContent('Todavía no tienes una mesa');
+    tap('Cargar mi mesa');
+    await flush();
+    const dialog = screen.getByRole('dialog', { name: '¿Cargar la mesa del torneo?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cargar mi mesa' }));
+    expect(screen.getAllByRole('region').map((seat) => seat.getAttribute('aria-label'))).toEqual([
+      'Ana',
+      'Luis',
+      'Sofi',
+    ]);
+    expect(life('Ana')).toBe('40');
   });
 });

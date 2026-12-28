@@ -9,6 +9,7 @@ export function App() {
   useEffect(() => {
     writeStored(SETTINGS_KEY, settings);
     document.documentElement.lang = settings.language;
+    document.documentElement.dataset.animations = settings.animations ? 'on' : 'off';
   }, [settings]);
   return (
     <TextsContext value={LANGUAGES[settings.language].texts}>

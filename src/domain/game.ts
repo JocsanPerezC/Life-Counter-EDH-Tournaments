@@ -13,7 +13,15 @@ import {
 } from '@/domain/lifeCounter';
 
 export type ChangeKind =
-  'life' | 'commander' | 'poison' | 'energy' | 'experience' | 'tax' | 'monarch' | 'initiative';
+  | 'life'
+  | 'commander'
+  | 'poison'
+  | 'energy'
+  | 'experience'
+  | 'rad'
+  | 'tax'
+  | 'monarch'
+  | 'initiative';
 
 export interface Change {
   seat: number;
@@ -52,6 +60,10 @@ export interface Clock {
 export interface Game extends Moment {
   layout: Layout;
   clock: Clock;
+  /** Quién jugó el primer turno. */
+  first?: number;
+  /** Torneo del que se cargó la mesa, por ejemplo «Liga del viernes · Ronda 2, mesa 1». */
+  event?: string;
   log: LogEntry[];
 }
 
@@ -112,7 +124,7 @@ export function compare(before: CounterState, after: CounterState): Change[] {
       if (from !== to) changes.push({ seat: index, kind, delta: to - from, from, to });
     };
     add('life', old.life + explained, seat.life);
-    for (const kind of ['poison', 'energy', 'experience'] as const)
+    for (const kind of ['poison', 'energy', 'experience', 'rad'] as const)
       add(kind, old[kind], seat[kind]);
     const tax = (casts: [number, number]) => (casts[0] + casts[1]) * TAX_STEP;
     add('tax', tax(old.casts), tax(seat.casts));
@@ -172,7 +184,8 @@ function restoreMoment(game: Game, { counter, turn, active }: Moment, log: LogEn
     ...seat,
     ...identity(game.counter.seats[index]),
   }));
-  return { ...game, counter: { ...counter, seats }, turn, active, log };
+  const first = turn === 0 ? undefined : game.first;
+  return { ...game, counter: { ...counter, seats }, turn, active, first, log };
 }
 
 export function undo(game: Game): Game {
@@ -195,6 +208,7 @@ export function giveTurn(game: Game, seat: number, now: number): Game {
     ...game,
     active: seat,
     turn: first ? 1 : game.turn,
+    ...(first ? { first: seat } : {}),
     clock: first && game.clock.since === undefined ? resume(game.clock, now) : game.clock,
     log: record(game, now, []),
   };
@@ -243,6 +257,8 @@ export function restoreGame(saved: unknown, now: number): Game | undefined {
     ...base,
     turn: active === undefined || !isNumber(value.turn) ? 0 : value.turn,
     ...(active === undefined ? {} : { active }),
+    ...(seatOf(value.first) === undefined ? {} : { first: seatOf(value.first) }),
+    ...(typeof value.event === 'string' ? { event: value.event } : {}),
     log: readable ? log : [],
   };
   const elapsed = isNumber(value.clock?.elapsed) ? value.clock.elapsed : 0;

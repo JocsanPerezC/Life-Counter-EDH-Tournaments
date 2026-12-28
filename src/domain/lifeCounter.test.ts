@@ -22,6 +22,7 @@ describe('lifeCounter', () => {
       poison: 0,
       energy: 0,
       experience: 0,
+      rad: 0,
       partner: false,
       casts: [0, 0],
       damage: [

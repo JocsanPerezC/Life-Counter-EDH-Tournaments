@@ -31,6 +31,8 @@ export interface SeatState {
   poison: number;
   energy: number;
   experience: number;
+  /** Radiación (rad). */
+  rad: number;
   /** Dos comandantes (compañeros o trasfondo): daño e impuesto van por separado. */
   partner: boolean;
   /** Veces que se lanzó cada comandante desde la zona de mando: [principal, compañero]. */
@@ -58,6 +60,13 @@ export function identity({ name, commander, partner }: SeatState): SeatIdentity 
   return { ...(name ? { name } : {}), ...(commander ? { commander } : {}), partner };
 }
 
+/** Dos personas cambian de asiento. Solo mueve nombres y comandantes: es para antes de empezar. */
+export function swapPeople(counter: CounterState, one: number, other: number): CounterState {
+  const people = counter.seats.map(identity);
+  [people[one], people[other]] = [people[other], people[one]];
+  return freshCounter(counter.players, counter.startingLife, people);
+}
+
 /** Partida nueva. `people` conserva nombres y comandantes de los asientos que siguen existiendo. */
 export function freshCounter(
   players: number,
@@ -74,6 +83,7 @@ export function freshCounter(
       poison: 0,
       energy: 0,
       experience: 0,
+      rad: 0,
       casts: [0, 0],
       damage: Array.from({ length: players }, () => [0, 0] as [number, number]),
     })),
@@ -118,6 +128,7 @@ export function restoreCounter(saved: unknown): CounterState | undefined {
       poison: count(seat.poison),
       energy: count(seat.energy),
       experience: count(seat.experience),
+      rad: count(seat.rad),
       casts: pair(seat.casts),
       damage: Array.from({ length: total }, (_, from) => pair(seat.damage?.[from])),
     };
@@ -174,7 +185,7 @@ export function everyoneLoses(state: CounterState, amount: number, except?: numb
 export function changeCount(
   state: CounterState,
   index: number,
-  kind: 'poison' | 'energy' | 'experience',
+  kind: 'poison' | 'energy' | 'experience' | 'rad',
   delta: number,
 ): CounterState {
   return updateSeat(state, index, (seat) => ({

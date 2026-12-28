@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { spinDelays } from '@/features/counter/chance';
+import { motionOff } from '@/lib/device';
 
 /** Resalta los asientos por turnos, cada vez más lento, hasta caer en el elegido. */
 export function useRoulette() {
@@ -12,7 +13,7 @@ export function useRoulette() {
       setHighlighted(undefined);
       done();
     };
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (motionOff()) {
       finish();
       return;
     }

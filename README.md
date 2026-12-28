@@ -13,10 +13,13 @@ Hermano de [EDH Tournaments](https://edh-tournaments.vercel.app). Funciona sin c
 ## Qué hace
 
 - **Mesa:** cada asiento mira a su jugador. Un toque suma o resta 1; mantener presionado va de 10 en 10.
-- **Ficha de cada jugador:** daño de comandante por rival (también con dos comandantes), veneno, impuesto, energía, experiencia, monarca e iniciativa. El arte del comandante, desde Scryfall, queda de fondo.
+- **Ficha de cada jugador:** daño de comandante por rival (también con dos comandantes), veneno, impuesto, energía, experiencia, radiación, monarca e iniciativa. El arte del comandante, desde Scryfall, queda de fondo.
 - **Historial:** cada cambio queda anotado por turno; se puede deshacer el último o volver a un momento anterior.
 - **Turnos y reloj** opcionales, que saltan a quien ya quedó fuera.
 - **Menú:** restar vida a todos a la vez, dados, moneda, quién empieza, vida inicial y acomodo de la mesa.
+- **Partidas guardadas:** quién ganó, cómo, cuánto duró, la gráfica de vidas y quién gana más, por persona y por comandante. Al guardar empieza la revancha.
+- **Cuenta opcional** de EDH Tournaments: usar tus mazos, sentar a tus amigos y cargar la mesa de tu torneo. La app solo lee; el resultado oficial lo anota el organizador.
+- Animaciones, que se pueden apagar en los ajustes.
 - La partida se guarda en el dispositivo y sigue ahí al volver a abrir.
 
 ## Desarrollo

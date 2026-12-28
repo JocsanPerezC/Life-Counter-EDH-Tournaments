@@ -6,6 +6,8 @@ import '@fontsource-variable/fredoka/index.css';
 import '@/styles/base.css';
 import '@/styles/board.css';
 import '@/styles/sheets.css';
+import '@/styles/games.css';
+import '@/styles/motion.css';
 import { App } from '@/App';
 import { connectBackButton } from '@/lib/device';
 

@@ -60,6 +60,13 @@ button:disabled {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Ajuste «Animaciones» de la app; abajo, el del sistema. */
+[data-animations='off'] *,
+[data-animations='off'] *::before,
+[data-animations='off'] *::after {
+  transition: none !important;
+  animation: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

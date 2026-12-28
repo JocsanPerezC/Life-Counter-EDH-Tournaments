@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Coins, Crown, Dices, HeartMinus, History, RotateCcw } from 'lucide-react';
+import { CircleUser, Coins, Crown, HeartMinus, History, RotateCcw, Trophy } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
@@ -12,10 +12,14 @@ import {
   everyoneLoses,
   type CounterState,
 } from '@/domain/lifeCounter';
+import { ChanceResult } from '@/features/counter/ChanceResult';
 import { random } from '@/features/counter/chance';
 import { seatName } from '@/features/counter/seats';
 import { LANGUAGES, useTexts, type Language } from '@/i18n';
+import type { Account } from '@/lib/edh';
 import type { Settings } from '@/lib/settings';
+
+const DICE = [4, 6, 8, 10, 12, 20];
 
 function LayoutPreview({ players, layout }: { players: number; layout: Layout }) {
   const places = placeSeats(players, layout);
@@ -42,34 +46,43 @@ type Restart = { players: number; startingLife: number };
 export function MenuSheet({
   game,
   settings,
+  account,
   onPlay,
   onRestart,
   onLayout,
   onSettings,
   onChooseFirst,
-  onHistory,
+  onOpen,
   onClose,
 }: {
   game: Game;
   settings: Settings;
+  account: Account | null;
   onPlay: (change: (counter: CounterState) => CounterState) => void;
   onRestart: (players: number, startingLife: number) => void;
   onLayout: (layout: Layout) => void;
   onSettings: (settings: Settings) => void;
   onChooseFirst: () => void;
-  onHistory: () => void;
+  onOpen: (sheet: 'history' | 'finish' | 'games' | 'account') => void;
   onClose: () => void;
 }) {
   const t = useTexts();
   const { players, startingLife } = game.counter;
   const [amount, setAmount] = useState(1);
-  const [result, setResult] = useState<{ id: number; label: string; value: string }>();
+  const [result, setResult] = useState<{
+    id: number;
+    label: string;
+    value: string;
+    faces: string[];
+  }>();
   const [pending, setPending] = useState<Restart>();
   const customLife = !LIFE_OPTIONS.includes(startingLife as 20);
   const [otherLife, setOtherLife] = useState<string>();
 
-  const show = (label: string, value: string) =>
-    setResult((current) => ({ id: (current?.id ?? 0) + 1, label, value }));
+  const show = (label: string, faces: string[]) => {
+    const value = faces[random(faces.length) - 1];
+    setResult((current) => ({ id: (current?.id ?? 0) + 1, label, value, faces }));
+  };
   // Reiniciar siempre avisa si hay algo que perder.
   const restart = (next: Restart) => {
     if (hasStarted(game)) setPending(next);
@@ -93,9 +106,14 @@ export function MenuSheet({
       onClose={onClose}
       footer={
         <div className="grid-2">
-          <button type="button" className="button" onClick={onHistory}>
-            <History aria-hidden="true" />
-            {t.history}
+          <button
+            type="button"
+            className="button is-primary"
+            disabled={!hasStarted(game)}
+            onClick={() => onOpen('finish')}
+          >
+            <Trophy aria-hidden="true" />
+            {t.finishGame}
           </button>
           <button
             type="button"
@@ -108,6 +126,26 @@ export function MenuSheet({
         </div>
       }
     >
+      <section>
+        <h3>{t.gameSection}</h3>
+        <div className="grid-2">
+          <button type="button" className="button" onClick={() => onOpen('history')}>
+            <History aria-hidden="true" />
+            {t.history}
+          </button>
+          <button type="button" className="button" onClick={() => onOpen('games')}>
+            <Trophy aria-hidden="true" />
+            {t.games}
+          </button>
+          <button type="button" className="button is-row" onClick={() => onOpen('account')}>
+            <CircleUser aria-hidden="true" />
+            <span>
+              {account ? account.nickname : t.signIn}
+              <small>EDH-Tournaments</small>
+            </span>
+          </button>
+        </div>
+      </section>
       <section>
         <h3>{t.everyone}</h3>
         <Stepper
@@ -134,28 +172,32 @@ export function MenuSheet({
       <section>
         <h3>{t.chance}</h3>
         {result && (
-          <output className="chance-result" key={result.id}>
-            <span>{result.label}</span>
-            <strong>{result.value}</strong>
-          </output>
+          <ChanceResult
+            key={result.id}
+            label={result.label}
+            value={result.value}
+            faces={result.faces}
+          />
         )}
-        <div className="grid-2">
-          {[6, 20].map((sides) => (
+        <div className="segments is-dice" role="group" aria-label={t.dice}>
+          {DICE.map((sides) => (
             <button
               key={sides}
               type="button"
-              className="button"
-              onClick={() => show(t.die(sides), String(random(sides)))}
+              aria-label={t.die(sides)}
+              onClick={() =>
+                show(
+                  t.die(sides),
+                  Array.from({ length: sides }, (_, face) => String(face + 1)),
+                )
+              }
             >
-              <Dices aria-hidden="true" />
-              {t.die(sides)}
+              D{sides}
             </button>
           ))}
-          <button
-            type="button"
-            className="button"
-            onClick={() => show(t.coin, random(2) === 1 ? t.heads : t.tails)}
-          >
+        </div>
+        <div className="grid-2">
+          <button type="button" className="button" onClick={() => show(t.coin, [t.heads, t.tails])}>
             <Coins aria-hidden="true" />
             {t.coin}
           </button>
@@ -235,7 +277,7 @@ export function MenuSheet({
       </section>
       <section>
         <h3>{t.settings}</h3>
-        {(['turns', 'vibration'] as const).map((key) => (
+        {(['turns', 'vibration', 'animations'] as const).map((key) => (
           <label className="switch" key={key}>
             <span>{t[`${key}Setting`]}</span>
             <input

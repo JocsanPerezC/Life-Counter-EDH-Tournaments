@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Crown, History, Menu, SkipForward, Undo2 } from 'lucide-react';
+import { Crown, History, Menu, SkipForward, Trophy, Undo2 } from 'lucide-react';
 import { elapsedAt, type Game } from '@/domain/game';
 import { formatClock } from '@/features/counter/seats';
 import { useTexts } from '@/i18n';
@@ -10,23 +10,28 @@ export function CenterBar({
   turns,
   gridRow,
   busy,
+  ended,
   onUndo,
   onClock,
   onNext,
   onStart,
   onHistory,
   onMenu,
+  onFinish,
 }: {
   game: Game;
   turns: boolean;
   gridRow: number;
   busy: boolean;
+  /** Queda una sola persona: en vez de turnos ofrece cerrar la partida. */
+  ended: boolean;
   onUndo: () => void;
   onClock: () => void;
   onNext: () => void;
   onStart: () => void;
   onHistory: () => void;
   onMenu: () => void;
+  onFinish: () => void;
 }) {
   const t = useTexts();
   const running = turns && game.clock.since !== undefined;
@@ -47,19 +52,25 @@ export function CenterBar({
       >
         <Undo2 aria-hidden="true" />
       </button>
-      {!turns && (
+      {ended && (
+        <button type="button" className="is-wide is-winner" onClick={onFinish}>
+          <Trophy aria-hidden="true" />
+          {t.finishGame}
+        </button>
+      )}
+      {!ended && !turns && (
         <button type="button" className="is-wide" onClick={onHistory}>
           <History aria-hidden="true" />
           {t.history}
         </button>
       )}
-      {turns && game.active === undefined && (
+      {!ended && turns && game.active === undefined && (
         <button type="button" className="is-wide is-primary" disabled={busy} onClick={onStart}>
           <Crown aria-hidden="true" />
           {t.start}
         </button>
       )}
-      {turns && game.active !== undefined && (
+      {!ended && turns && game.active !== undefined && (
         <>
           <button
             type="button"
@@ -67,7 +78,7 @@ export function CenterBar({
             aria-label={`${t.turn(game.turn)}, ${time}. ${running ? t.pauseClock : t.resumeClock}`}
             onClick={onClock}
           >
-            <b>{t.turn(game.turn)}</b>
+            <b key={game.turn}>{t.turn(game.turn)}</b>
             <span className={running ? '' : 'is-paused'}>{time}</span>
           </button>
           <button type="button" className="is-primary" aria-label={t.nextTurn} onClick={onNext}>

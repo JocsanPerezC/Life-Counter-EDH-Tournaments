@@ -1,0 +1,286 @@
+/* Animaciones. Solo mueven, escalan o cambian opacidad, para que vayan fluidas en cualquier celular. */
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Al empezar, los asientos entran uno por uno, como cartas repartidas. */
+.board.is-dealing .seat {
+  animation: deal 460ms var(--out) both;
+  animation-delay: calc(var(--order) * 65ms);
+}
+@keyframes deal {
+  from {
+    opacity: 0;
+    scale: 0.82;
+    rotate: -4deg;
+    translate: 0 1.5rem;
+  }
+}
+
+/* La vida sube o baja y el asiento destella. */
+.seat__life strong.is-up {
+  animation: life-up 260ms var(--spring);
+}
+.seat__life strong.is-down {
+  animation: life-down 260ms var(--spring);
+}
+@keyframes life-up {
+  from {
+    translate: 0 0.22em;
+    scale: 1.14;
+  }
+}
+@keyframes life-down {
+  from {
+    translate: 0 -0.22em;
+    scale: 0.88;
+  }
+}
+.seat__life em {
+  animation: pop 200ms var(--spring);
+}
+.seat__flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  animation: flash 420ms ease-out;
+}
+.seat__flash.is-up {
+  background: linear-gradient(90deg, transparent 45%, rgb(255 255 255 / 0.55));
+}
+.seat__flash.is-down {
+  background: linear-gradient(270deg, transparent 45%, rgb(17 17 17 / 0.6));
+}
+@keyframes flash {
+  from {
+    opacity: 1;
+  }
+}
+.seat__center.is-hit {
+  animation: shake 340ms linear;
+}
+@keyframes shake {
+  20% {
+    translate: -0.55rem 0;
+  }
+  40% {
+    translate: 0.45rem 0;
+  }
+  60% {
+    translate: -0.3rem 0;
+  }
+  80% {
+    translate: 0.15rem 0;
+  }
+}
+/* Con muy poca vida, el número late. */
+.seat.is-low .seat__life {
+  animation: heartbeat 1.5s ease-in-out infinite;
+}
+@keyframes heartbeat {
+  0%,
+  40%,
+  100% {
+    scale: 1;
+  }
+  12% {
+    scale: 1.08;
+  }
+  26% {
+    scale: 1.04;
+  }
+}
+.seat.is-out .seat__face {
+  animation: knockout 620ms var(--out);
+}
+@keyframes knockout {
+  0% {
+    scale: 1.08;
+  }
+  35% {
+    scale: 0.93;
+  }
+  60% {
+    scale: 1.02;
+  }
+}
+.seat__marks li {
+  animation: pop 260ms var(--spring);
+}
+.seat__marks .seat__out {
+  animation: stamp 480ms var(--spring) 120ms backwards;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+.seat__art {
+  animation: art-in 700ms var(--out);
+}
+@keyframes art-in {
+  from {
+    opacity: 0;
+    scale: 1.18;
+  }
+}
+
+/* Turnos: el borde respira y el aviso cae en su lugar. */
+.seat.is-active::after {
+  animation:
+    ring-in 320ms var(--spring),
+    breathe 2.6s ease-in-out 320ms infinite;
+}
+.seat.is-highlighted::after {
+  animation: ring-in 160ms var(--out);
+}
+@keyframes ring-in {
+  from {
+    opacity: 0;
+    scale: 1.06;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+.seat__turn {
+  animation: pop 320ms var(--spring);
+}
+.center-bar b {
+  animation: turn-in 300ms var(--spring);
+}
+@keyframes turn-in {
+  from {
+    opacity: 0;
+    translate: 0 0.7rem;
+  }
+}
+.center-bar button {
+  transition:
+    transform 90ms ease,
+    box-shadow 90ms ease;
+}
+.center-bar button.is-winner {
+  animation: call 1.3s ease-in-out infinite;
+}
+@keyframes call {
+  50% {
+    scale: 1.03;
+  }
+}
+
+/* Hojas y ventanas. */
+.sheet[open] {
+  animation: sheet-in 260ms var(--out);
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 2.5rem;
+  }
+}
+.confirm[open] {
+  animation: pop 240ms var(--spring);
+}
+.confirm[open]::backdrop {
+  animation: fade 200ms ease;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.button,
+.segments button,
+.chips button,
+.stepper button,
+.round-button {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    scale 120ms ease;
+}
+.button:active:not(:disabled),
+.segments button:active,
+.chips button:active,
+.stepper button:active:not(:disabled),
+.round-button:active {
+  scale: 0.95;
+}
+.damage-left span {
+  transition: width 260ms var(--out);
+}
+@keyframes roll {
+  0% {
+    rotate: -9deg;
+    translate: 0 -0.12em;
+  }
+  50% {
+    rotate: 8deg;
+    translate: 0 0.06em;
+  }
+  100% {
+    rotate: -9deg;
+    translate: 0 -0.12em;
+  }
+}
+.chart__line polyline {
+  stroke-dasharray: 1;
+  animation: draw 900ms var(--out);
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* Confeti al guardar una partida. */
+.celebration > div {
+  animation: celebrate 3s var(--out) both;
+}
+@keyframes celebrate {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  12% {
+    opacity: 1;
+    scale: 1.08;
+  }
+  18%,
+  85% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+.celebration i {
+  animation: confetti 2.2s cubic-bezier(0.15, 0.7, 0.4, 1) both;
+}
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.3);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 8vh)) rotate(var(--spin));
+  }
+}
