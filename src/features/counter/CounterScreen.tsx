@@ -14,6 +14,7 @@ import {
   type Game,
 } from '@/domain/game';
 import { placeSeats, rowCount, turnOrder } from '@/domain/layouts';
+import { EMPTY_POOL } from '@/domain/mana';
 import { changeLife, freshCounter, swapPeople, type CounterState } from '@/domain/lifeCounter';
 import type { TournamentTable } from '@/domain/tournament';
 import { AccountSheet } from '@/features/account/AccountSheet';
@@ -21,10 +22,12 @@ import { useAccount } from '@/features/account/useAccount';
 import { CenterBar } from '@/features/counter/CenterBar';
 import { random } from '@/features/counter/chance';
 import { HistorySheet } from '@/features/counter/HistorySheet';
+import { ManaSheet } from '@/features/counter/ManaSheet';
 import { MenuSheet } from '@/features/counter/MenuSheet';
 import { Seat } from '@/features/counter/Seat';
 import { SeatSheet } from '@/features/counter/SeatSheet';
 import { seatName } from '@/features/counter/seats';
+import { SeatClock } from '@/features/counter/SeatClock';
 import { useRoulette } from '@/features/counter/useRoulette';
 import { useSheet } from '@/features/counter/useSheet';
 import { Celebration } from '@/features/games/Celebration';
@@ -32,7 +35,7 @@ import { FinishSheet } from '@/features/games/FinishSheet';
 import { GamesSheet } from '@/features/games/GamesSheet';
 import { useArchive } from '@/features/games/useArchive';
 import { useTexts } from '@/i18n';
-import { useWakeLock, vibrate } from '@/lib/device';
+import { useFacing, useWakeLock, vibrate } from '@/lib/device';
 import type { Settings } from '@/lib/settings';
 import { readStored, writeStored } from '@/lib/storage';
 
@@ -62,6 +65,8 @@ export function CounterScreen({
   const { archive, save, remove } = useArchive();
   const accountStore = useAccount();
   useWakeLock();
+  const facing = useFacing();
+  const [pool, setPool] = useState(EMPTY_POOL);
   useEffect(() => writeStored(GAME_KEY, game), [game]);
 
   const { counter, layout } = game;
@@ -78,6 +83,7 @@ export function CounterScreen({
   const jump = (next: (current: Game) => Game, deal = false) => {
     setGame(next);
     setDealing(deal);
+    if (deal) setPool(EMPTY_POOL);
     setRound((value) => value + 1);
   };
   const finish = (result: { winner?: number; method?: WinMethod }) => {
@@ -98,6 +104,7 @@ export function CounterScreen({
     close();
   };
   const turnTo = (seat: number) => {
+    setPool(EMPTY_POOL);
     const now = Date.now();
     setGame((current) => giveTurn(current, seat, now));
   };
@@ -140,11 +147,27 @@ export function CounterScreen({
             initiative={counter.initiative === index}
             active={settings.turns && !spinning && game.active === index}
             highlighted={highlighted === index}
+            clock={
+              settings.turns &&
+              game.active !== undefined && (
+                <SeatClock
+                  game={game}
+                  index={index}
+                  settings={settings}
+                  onExpire={() => {
+                    if (settings.vibration) vibrate([250, 120, 250]);
+                    setAnnouncement(t.timeUp(seatName(counter, index, t)));
+                  }}
+                />
+              )
+            }
             onChange={(delta) => {
               tap(Math.abs(delta) > 1 ? 25 : 8);
               change((state) => changeLife(state, index, delta));
             }}
-            onOpen={() => open({ kind: 'seat', index })}
+            onOpen={() =>
+              open({ kind: 'seat', index, rotation: facing() ?? places[index].rotation })
+            }
           />
         ))}
         <CenterBar
@@ -156,7 +179,8 @@ export function CounterScreen({
           onFinish={() => open({ kind: 'finish' })}
           onUndo={() => {
             tap();
-            jump(undo);
+            const now = Date.now();
+            jump((current) => undo(current, now));
           }}
           onClock={() => {
             const now = Date.now();
@@ -164,12 +188,20 @@ export function CounterScreen({
           }}
           onNext={() => {
             tap(20);
+            setPool(EMPTY_POOL);
             const now = Date.now();
             setGame((current) => passTurn(current, now));
           }}
           onStart={chooseFirst}
           onHistory={() => open({ kind: 'history' })}
           onMenu={() => open({ kind: 'menu' })}
+          pool={pool}
+          onMana={() =>
+            open({
+              kind: 'mana',
+              rotation: facing() ?? (game.active === undefined ? 0 : places[game.active].rotation),
+            })
+          }
         />
       </div>
       {celebrating !== undefined && <Celebration text={celebrating} onEnd={endCelebration} />}
@@ -178,7 +210,7 @@ export function CounterScreen({
         <SeatSheet
           index={sheet.index}
           counter={counter}
-          rotation={places[sheet.index].rotation}
+          rotation={sheet.rotation}
           account={accountStore.account}
           known={knownPeople(archive)}
           onSwap={
@@ -204,6 +236,18 @@ export function CounterScreen({
           onClose={close}
         />
       )}
+      {sheet?.kind === 'mana' && (
+        <ManaSheet
+          pool={pool}
+          rotation={sheet.rotation}
+          clearsAlone={settings.turns}
+          onChange={(next) => {
+            tap();
+            setPool(next);
+          }}
+          onClose={close}
+        />
+      )}
       {sheet?.kind === 'menu' && (
         <MenuSheet
           game={game}
@@ -224,8 +268,14 @@ export function CounterScreen({
       {sheet?.kind === 'history' && (
         <HistorySheet
           game={game}
-          onUndo={() => jump(undo)}
-          onRewind={(id) => jump((current) => rewindTo(current, id))}
+          onUndo={() => {
+            const now = Date.now();
+            jump((current) => undo(current, now));
+          }}
+          onRewind={(id) => {
+            const now = Date.now();
+            jump((current) => rewindTo(current, id, now));
+          }}
           onClose={close}
         />
       )}

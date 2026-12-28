@@ -9,9 +9,9 @@ import { useTexts } from '@/i18n';
 import {
   loadTable,
   loadTournaments,
-  openGoogle,
   openSite,
   signIn,
+  signInWithGoogle,
   type MyTournament,
   type SignInError,
 } from '@/lib/edh';
@@ -31,6 +31,16 @@ function SignIn({ onEntered }: { onEntered: () => Promise<boolean> }) {
     else if (!(await onEntered())) setError('network');
     setBusy(false);
   };
+  const enterWithGoogle = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      if ((await signInWithGoogle()) && !(await onEntered())) setError('network');
+    } catch {
+      setError('google');
+    }
+    setBusy(false);
+  };
   return (
     <section>
       <p className="hint">{t.signInHint}</p>
@@ -38,7 +48,8 @@ function SignIn({ onEntered }: { onEntered: () => Promise<boolean> }) {
         <button
           type="button"
           className="button is-full"
-          onClick={() => void openGoogle().catch(() => setError('network'))}
+          disabled={busy}
+          onClick={() => void enterWithGoogle()}
         >
           {t.withGoogle}
         </button>
@@ -183,14 +194,14 @@ export function AccountSheet({
   const [busy, setBusy] = useState(false);
   if (!account)
     return (
-      <Sheet title={t.signIn} subtitle="EDH-Tournaments" onClose={onClose}>
+      <Sheet title="EDH-Tournaments" subtitle={t.edhHint} onClose={onClose}>
         <SignIn onEntered={refresh} />
       </Sheet>
     );
   return (
     <Sheet
-      title={account.nickname}
-      subtitle={t.accountCounts(account.decks.length, account.friends.length)}
+      title="EDH-Tournaments"
+      subtitle={`${account.nickname} · ${t.accountCounts(account.decks.length, account.friends.length)}`}
       onClose={onClose}
       footer={
         <div className="grid-2">

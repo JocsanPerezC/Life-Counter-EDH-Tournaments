@@ -1,31 +1,66 @@
 import { useEffect, useState } from 'react';
+import { Die } from '@/features/counter/Die';
+import { useTexts } from '@/i18n';
 import { motionOff } from '@/lib/device';
 
-const TICKS = 9;
-const TICK = 55;
+const DURATION = 1250;
 
-/** Un dado o una moneda: rueda un momento y cae en el resultado, que ya estaba decidido. */
-export function ChanceResult({
-  label,
-  value,
-  faces,
+export type Throw = { id: number; sides: number; value: number } | { id: number; heads: boolean };
+
+function Coin({
+  heads,
+  spinning,
+  onLand,
 }: {
-  label: string;
-  value: string;
-  /** Lo que puede salir; se ve pasar mientras rueda. */
-  faces: string[];
+  heads: boolean;
+  spinning: boolean;
+  onLand: () => void;
 }) {
-  const [left, setLeft] = useState(() => (motionOff() ? 0 : TICKS));
+  const t = useTexts();
   useEffect(() => {
-    if (!left) return;
-    const timer = window.setTimeout(() => setLeft((ticks) => ticks - 1), TICK);
+    if (!spinning) return;
+    const timer = window.setTimeout(onLand, DURATION);
     return () => window.clearTimeout(timer);
-  }, [left]);
-  const rolling = left > 0;
+  }, [spinning, onLand]);
   return (
-    <output className={`chance-result${rolling ? ' is-rolling' : ''}`}>
-      <span>{label}</span>
-      <strong aria-hidden={rolling}>{rolling ? faces[(left * 7) % faces.length] : value}</strong>
-    </output>
+    <div className="coin" aria-hidden="true">
+      <div className={`coin__sides ${heads ? 'is-heads' : 'is-tails'}`}>
+        <span>{t.heads}</span>
+        <span>{t.tails}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Un dado o una moneda en el aire; al caer dice el resultado. */
+export function ChanceResult({ result }: { result: Throw }) {
+  const t = useTexts();
+  const [still] = useState(motionOff);
+  const [landed, setLanded] = useState(still);
+  const [land] = useState(() => () => setLanded(true));
+  const isDie = 'sides' in result;
+  const label = isDie ? t.die(result.sides) : t.coin;
+  const value = isDie ? String(result.value) : result.heads ? t.heads : t.tails;
+  return (
+    <div className="chance-result">
+      {isDie ? (
+        <Die
+          sides={result.sides}
+          value={result.value}
+          duration={still ? 0 : DURATION}
+          onLand={land}
+        />
+      ) : (
+        <Coin heads={result.heads} spinning={!still} onLand={land} />
+      )}
+      <output>
+        {label}
+        {landed && (
+          <>
+            : <strong>{value}</strong>
+          </>
+        )}
+      </output>
+    </div>
   );
 }

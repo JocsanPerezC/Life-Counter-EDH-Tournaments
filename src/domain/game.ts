@@ -37,8 +37,17 @@ export interface Change {
 interface Moment {
   /** La mesa sin nombres ni comandantes: deshacer no los toca. */
   counter: CounterState;
+  /** Vuelta de la mesa: sube cuando el turno regresa a quien empezó. */
   turn: number;
   active?: number;
+}
+
+/** Tiempo de cada asiento, medido sobre el reloj de la mesa: en pausa, nadie gasta. */
+interface SeatTimes {
+  /** Lo que llevaba cada asiento al empezar el turno actual. */
+  spent: number[];
+  /** Lo que marcaba el reloj de la mesa al empezar el turno actual. */
+  mark: number;
 }
 
 export interface LogEntry {
@@ -49,6 +58,8 @@ export interface LogEntry {
   /** Vacío cuando la entrada es un cambio de turno. */
   changes: Change[];
   before: Moment;
+  /** Los tiempos de antes; falta en partidas guardadas con una versión vieja. */
+  times?: SeatTimes & { elapsed: number };
 }
 
 export interface Clock {
@@ -57,7 +68,7 @@ export interface Clock {
   since?: number;
 }
 
-export interface Game extends Moment {
+export interface Game extends Moment, SeatTimes {
   layout: Layout;
   clock: Clock;
   /** Quién jugó el primer turno. */
@@ -75,7 +86,15 @@ const STALE_CLOCK = 2 * 60 * 60 * 1000;
 
 export function newGame(counter: CounterState, layout: Layout = 'sides'): Game {
   const valid = layoutsFor(counter.players).includes(layout);
-  return { counter, layout: valid ? layout : 'sides', turn: 0, clock: { elapsed: 0 }, log: [] };
+  return {
+    counter,
+    layout: valid ? layout : 'sides',
+    turn: 0,
+    spent: counter.seats.map(() => 0),
+    mark: 0,
+    clock: { elapsed: 0 },
+    log: [],
+  };
 }
 
 /** Otra partida con la misma gente. */
@@ -148,6 +167,7 @@ function record(game: Game, now: number, changes: Change[]): LogEntry[] {
     ...(game.active === undefined ? {} : { active: game.active }),
     changes,
     before: moment(game),
+    times: { spent: game.spent, mark: game.mark, elapsed: elapsedAt(game.clock, now) },
   };
   return [...game.log, entry].slice(-LOG_LIMIT);
 }
@@ -179,25 +199,53 @@ export function play(
   return { ...game, counter, log: record(game, now, changes) };
 }
 
-function restoreMoment(game: Game, { counter, turn, active }: Moment, log: LogEntry[]): Game {
+/** Anota el tiempo de quien tenía el turno y empieza a contar el del siguiente. */
+function settle(game: Game, now: number): SeatTimes {
+  const elapsed = elapsedAt(game.clock, now);
+  const running = Math.max(0, elapsed - game.mark);
+  return {
+    spent: game.spent.map((time, seat) => (seat === game.active ? time + running : time)),
+    mark: elapsed,
+  };
+}
+
+function restoreMoment(
+  game: Game,
+  { before: { counter, turn, active }, times }: LogEntry,
+  log: LogEntry[],
+  now: number,
+): Game {
+  // En el mismo turno el tiempo sigue corriendo; si cambia, cada quien recupera el que tenía.
+  const sameTurn = turn === game.turn && active === game.active;
+  const restored = times
+    ? { spent: times.spent, mark: elapsedAt(game.clock, now) - (times.elapsed - times.mark) }
+    : settle(game, now);
   const seats = counter.seats.map((seat, index) => ({
     ...seat,
     ...identity(game.counter.seats[index]),
   }));
   const first = turn === 0 ? undefined : game.first;
-  return { ...game, counter: { ...counter, seats }, turn, active, first, log };
+  return {
+    ...game,
+    ...(sameTurn ? {} : restored),
+    counter: { ...counter, seats },
+    turn,
+    active,
+    first,
+    log,
+  };
 }
 
-export function undo(game: Game): Game {
+export function undo(game: Game, now: number): Game {
   const last = game.log.at(-1);
-  return last ? restoreMoment(game, last.before, game.log.slice(0, -1)) : game;
+  return last ? restoreMoment(game, last, game.log.slice(0, -1), now) : game;
 }
 
 /** Vuelve al momento justo después de una entrada: deshace todo lo que vino luego. */
-export function rewindTo(game: Game, id: number): Game {
+export function rewindTo(game: Game, id: number, now: number): Game {
   const index = game.log.findIndex((entry) => entry.id === id);
   const next = game.log[index + 1];
-  return index >= 0 && next ? restoreMoment(game, next.before, game.log.slice(0, index + 1)) : game;
+  return index >= 0 && next ? restoreMoment(game, next, game.log.slice(0, index + 1), now) : game;
 }
 
 /** Le da el turno a un asiento. La primera vez empieza la cuenta de turnos y el reloj. */
@@ -206,6 +254,7 @@ export function giveTurn(game: Game, seat: number, now: number): Game {
   const first = game.turn === 0;
   return {
     ...game,
+    ...settle(game, now),
     active: seat,
     turn: first ? 1 : game.turn,
     ...(first ? { first: seat } : {}),
@@ -214,7 +263,10 @@ export function giveTurn(game: Game, seat: number, now: number): Game {
   };
 }
 
-/** Pasa al siguiente asiento en juego, en el sentido del reloj. */
+/**
+ * Pasa al siguiente asiento en juego, en el sentido del reloj. La cuenta de turnos sube al completar
+ * la vuelta, aunque quien empezó ya esté fuera.
+ */
 export function passTurn(game: Game, now: number): Game {
   if (game.active === undefined) return game;
   const order = turnOrder(game.counter.players, game.layout);
@@ -223,7 +275,22 @@ export function passTurn(game: Game, now: number): Game {
     .map((_, step) => order[(start + step + 1) % order.length])
     .find((seat) => !outReason(game.counter.seats[seat]));
   if (next === undefined) return game;
-  return { ...game, active: next, turn: game.turn + 1, log: record(game, now, []) };
+  const from = Math.max(0, order.indexOf(game.first ?? order[0]));
+  const position = (seat: number) => (order.indexOf(seat) - from + order.length) % order.length;
+  const wraps = position(next) <= position(game.active);
+  return {
+    ...game,
+    ...settle(game, now),
+    active: next,
+    turn: game.turn + (wraps ? 1 : 0),
+    log: record(game, now, []),
+  };
+}
+
+/** Tiempo que ha usado un asiento: en toda la partida y en el turno que está jugando. */
+export function seatTime(game: Game, seat: number, now: number) {
+  const turn = game.active === seat ? Math.max(0, elapsedAt(game.clock, now) - game.mark) : 0;
+  return { game: game.spent[seat] + turn, turn };
 }
 
 export const elapsedAt = (clock: Clock, now: number) =>
@@ -263,6 +330,15 @@ export function restoreGame(saved: unknown, now: number): Game | undefined {
   };
   const elapsed = isNumber(value.clock?.elapsed) ? value.clock.elapsed : 0;
   const since = value.clock?.since;
+  if (
+    isNumber(value.mark) &&
+    Array.isArray(value.spent) &&
+    value.spent.length === counter.players &&
+    value.spent.every(isNumber)
+  )
+    Object.assign(game, { spent: value.spent, mark: value.mark });
+  // Partidas de antes de los tiempos por jugador: empiezan a contar desde ahora.
+  else game.mark = elapsedAt({ elapsed, ...(isNumber(since) ? { since } : {}) }, now);
   if (!isNumber(since)) return { ...game, clock: { elapsed } };
   const lastSeen = Math.max(since, game.log.at(-1)?.at ?? 0);
   const clock = { elapsed, since };

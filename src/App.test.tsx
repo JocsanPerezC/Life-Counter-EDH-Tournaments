@@ -9,9 +9,8 @@ vi.mock('@/lib/edh', () => ({
   loadAccount: vi.fn(),
   loadTournaments: vi.fn(async () => []),
   loadTable: vi.fn(),
-  openGoogle: vi.fn(),
+  signInWithGoogle: vi.fn(),
   openSite: vi.fn(),
-  finishGoogle: vi.fn(),
 }));
 
 // jsdom puede no traer las ventanas modales nativas.
@@ -71,8 +70,44 @@ describe('la mesa', () => {
     tap('¿Quién empieza?');
     expect(screen.getByText('Tu turno')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Turno 1/ })).toBeInTheDocument();
+    for (let pass = 0; pass < 3; pass++) tap('Pasar turno');
+    expect(screen.getByRole('button', { name: /^Turno 1/ })).toBeInTheDocument();
     tap('Pasar turno');
     expect(screen.getByRole('button', { name: /^Turno 2/ })).toBeInTheDocument();
+  });
+
+  it('cada jugador tiene su temporizador y avisa cuando se acaba', () => {
+    vi.useFakeTimers();
+    render(<App />);
+    tap('Menú');
+    tap('Temporizador');
+    tap('Restar a Minutos por jugador');
+    expect(screen.getByLabelText('Minutos por jugador')).toHaveTextContent('15');
+    for (let step = 0; step < 20; step++) {
+      const less = screen.getByRole('button', { name: 'Restar a Minutos por jugador' });
+      if (!less.hasAttribute('disabled')) fireEvent.click(less);
+    }
+    tap('Cerrar');
+    tap('¿Quién empieza?');
+    const mine = () => screen.getByText('Tu turno').parentElement;
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(mine()).toHaveTextContent('00:40');
+    expect(screen.getAllByText('01:00')).toHaveLength(3);
+    act(() => vi.advanceTimersByTime(45_000));
+    expect(mine()).toHaveTextContent('−00:05');
+    expect(screen.getByText(/^Se acabó el tiempo de/)).toBeInTheDocument();
+    tap('Pasar turno');
+    expect(mine()).toHaveTextContent('01:00');
+  });
+
+  it('lo de EDH-Tournaments va de último en el menú', () => {
+    render(<App />);
+    tap('Menú');
+    const buttons = [...document.querySelectorAll('.sheet__body button')];
+    expect(buttons.at(-1)).toHaveTextContent('EDH-Tournaments');
+    expect(screen.queryByText('Iniciar sesión')).toBeNull();
+    tap(/^EDH-Tournaments/);
+    expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
   });
 
   it('el daño de comandante baja la vida y queda en el historial', () => {
@@ -103,6 +138,51 @@ describe('la mesa', () => {
     tap('Nueva partida');
     tap('Empezar de nuevo');
     expect(life('Jugador 1')).toBe('40');
+  });
+
+  it('la ficha se abre derecha para quien tiene el teléfono inclinado', () => {
+    render(<App />);
+    const rotation = () =>
+      document
+        .querySelector('.sheet__face')
+        ?.getAttribute('style')
+        ?.match(/\d+deg/)?.[0];
+    const tilt = (beta: number, gamma: number) =>
+      window.dispatchEvent(Object.assign(new Event('deviceorientation'), { beta, gamma }));
+    tap('Ficha de Jugador 1');
+    expect(rotation()).toBe('90deg');
+    tap('Cerrar');
+    tilt(-50, 0);
+    tap('Ficha de Jugador 1');
+    expect(rotation()).toBe('180deg');
+    tap('Cerrar');
+    tilt(2, 1);
+    tap('Ficha de Jugador 1');
+    expect(rotation()).toBe('90deg');
+  });
+
+  it('cuenta maná y storm, y los vacía al pasar el turno', () => {
+    render(<App />);
+    tap('¿Quién empieza?');
+    tap(/^Maná y storm/);
+    tap('Sumar a Rojo');
+    tap('Sumar a Rojo');
+    tap('Sumar a Azul');
+    tap('Restar a Azul');
+    tap(/^Sumar a Storm/);
+    tap('Cerrar');
+    expect(
+      screen.getByRole('button', { name: 'Maná y storm: 2 de maná, storm 1' }),
+    ).toBeInTheDocument();
+    tap(/^Maná y storm/);
+    tap('Vaciar maná (2)');
+    tap('Cerrar');
+    tap('Maná y storm: 0 de maná, storm 1');
+    tap('Cerrar');
+    tap('Pasar turno');
+    expect(
+      screen.getByRole('button', { name: 'Maná y storm: 0 de maná, storm 0' }),
+    ).toBeInTheDocument();
   });
 
   it('conserva la partida al volver a abrir', () => {
@@ -197,7 +277,7 @@ describe('la cuenta de EDH-Tournaments', () => {
     vi.mocked(edh.loadAccount).mockResolvedValue(account);
     render(<App />);
     tap('Menú');
-    tap(/^Iniciar sesión/);
+    tap(/^EDH-Tournaments/);
     fireEvent.change(screen.getByLabelText('Correo'), { target: { value: ' ana@example.com ' } });
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'secreta' } });
     tap('Iniciar sesión');
@@ -206,7 +286,7 @@ describe('la cuenta de EDH-Tournaments', () => {
     tap('Iniciar sesión');
     await flush();
     expect(edh.signIn).toHaveBeenLastCalledWith('ana@example.com', 'secreta');
-    expect(screen.getByText('1 mazo · 1 amigo')).toBeInTheDocument();
+    expect(screen.getByText('Ana · 1 mazo · 1 amigo')).toBeInTheDocument();
     tap('Cerrar');
     tap('Ficha de Jugador 1');
     tap('Ana (tú)');
@@ -218,7 +298,7 @@ describe('la cuenta de EDH-Tournaments', () => {
     expect(screen.getByRole('region', { name: 'Ana' })).toHaveTextContent('Talrand');
     expect(screen.getByRole('region', { name: 'Luis' })).toBeInTheDocument();
     tap('Menú');
-    tap(/^Ana/);
+    tap(/^EDH-Tournaments/);
     tap('Cerrar sesión');
     await flush();
     expect(localStorage.getItem('life-counter.account')).toBe('null');
@@ -239,7 +319,7 @@ describe('la cuenta de EDH-Tournaments', () => {
     render(<App />);
     tap('Restar vida a Jugador 1');
     tap('Menú');
-    tap(/^Ana/);
+    tap(/^EDH-Tournaments/);
     await flush();
     tap('Cargar mi mesa');
     await flush();

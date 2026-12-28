@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { App } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
-import { finishGoogle, loadAccount, signOut, type Account } from '@/lib/edh';
+import { loadAccount, signOut, type Account } from '@/lib/edh';
 import { readStored, writeStored } from '@/lib/storage';
 
 /** Copia del perfil, los mazos y los amigos: así sirven también sin conexión. */
@@ -42,23 +40,6 @@ export function useAccount() {
     if (!restoreAccount()) return;
     const timer = window.setTimeout(() => void refresh(), 1500);
     return () => window.clearTimeout(timer);
-  }, [refresh]);
-
-  // Regreso desde el navegador después de entrar con Google.
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    let handled = '';
-    const receive = (link?: string) => {
-      if (!link || link === handled) return;
-      handled = link;
-      void finishGoogle(link).then(
-        (entered) => entered && refresh(),
-        () => setFailed(true),
-      );
-    };
-    const listener = App.addListener('appUrlOpen', ({ url }) => receive(url));
-    void App.getLaunchUrl().then((launch) => receive(launch?.url));
-    return () => void listener.then((handle) => handle.remove());
   }, [refresh]);
 
   return { account, failed, refresh, leave };

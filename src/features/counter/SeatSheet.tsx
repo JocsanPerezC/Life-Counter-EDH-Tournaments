@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Biohazard, Castle, Crown, Gem, Radiation, SkipForward, Sparkles, Zap } from 'lucide-react';
+import { Biohazard, Castle, Crown, Gem, Radiation, ArrowRight, Sparkles, Zap } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
 import type { Person } from '@/domain/archive';
@@ -83,7 +83,7 @@ export function SeatSheet({
       footer={
         onGiveTurn && (
           <button type="button" className="button is-primary" onClick={onGiveTurn}>
-            <SkipForward aria-hidden="true" />
+            <ArrowRight aria-hidden="true" />
             {t.giveTurn}
           </button>
         )

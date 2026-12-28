@@ -1,8 +1,18 @@
 import { useState, type FormEvent } from 'react';
-import { CircleUser, Coins, Crown, HeartMinus, History, RotateCcw, Trophy } from 'lucide-react';
+import {
+  Coins,
+  Crown,
+  HeartMinus,
+  History,
+  RotateCcw,
+  Trophy,
+  ChevronRight,
+  Swords,
+} from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
+import { DICE } from '@/domain/dice';
 import { hasStarted, type Game } from '@/domain/game';
 import { layoutsFor, placeSeats, rowCount, type Layout } from '@/domain/layouts';
 import {
@@ -12,14 +22,19 @@ import {
   everyoneLoses,
   type CounterState,
 } from '@/domain/lifeCounter';
-import { ChanceResult } from '@/features/counter/ChanceResult';
+import { ChanceResult, type Throw } from '@/features/counter/ChanceResult';
 import { random } from '@/features/counter/chance';
 import { seatName } from '@/features/counter/seats';
 import { LANGUAGES, useTexts, type Language } from '@/i18n';
 import type { Account } from '@/lib/edh';
-import type { Settings } from '@/lib/settings';
+import { TIMER_MAX, type Settings } from '@/lib/settings';
 
-const DICE = [4, 6, 8, 10, 12, 20];
+/** De 1 en 1 hasta 10 minutos y de 5 en 5 desde ahí. */
+const nextMinutes = (minutes: number, delta: number) =>
+  Math.max(
+    1,
+    Math.min(TIMER_MAX, minutes + delta * (minutes + delta > 10 || minutes > 10 ? 5 : 1)),
+  );
 
 function LayoutPreview({ players, layout }: { players: number; layout: Layout }) {
   const places = placeSeats(players, layout);
@@ -69,20 +84,12 @@ export function MenuSheet({
   const t = useTexts();
   const { players, startingLife } = game.counter;
   const [amount, setAmount] = useState(1);
-  const [result, setResult] = useState<{
-    id: number;
-    label: string;
-    value: string;
-    faces: string[];
-  }>();
+  const [result, setResult] = useState<Throw>();
   const [pending, setPending] = useState<Restart>();
   const customLife = !LIFE_OPTIONS.includes(startingLife as 20);
   const [otherLife, setOtherLife] = useState<string>();
 
-  const show = (label: string, faces: string[]) => {
-    const value = faces[random(faces.length) - 1];
-    setResult((current) => ({ id: (current?.id ?? 0) + 1, label, value, faces }));
-  };
+  const nextId = (result?.id ?? 0) + 1;
   // Reiniciar siempre avisa si hay algo que perder.
   const restart = (next: Restart) => {
     if (hasStarted(game)) setPending(next);
@@ -99,6 +106,18 @@ export function MenuSheet({
     onPlay((counter) => everyoneLoses(counter, amount, except));
     onClose();
   };
+
+  const toggle = (key: 'turns' | 'vibration' | 'animations') => (
+    <label className="switch">
+      <span>{t[`${key}Setting`]}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings[key]}
+        onChange={(event) => onSettings({ ...settings, [key]: event.target.checked })}
+      />
+    </label>
+  );
 
   return (
     <Sheet
@@ -137,13 +156,6 @@ export function MenuSheet({
             <Trophy aria-hidden="true" />
             {t.games}
           </button>
-          <button type="button" className="button is-row" onClick={() => onOpen('account')}>
-            <CircleUser aria-hidden="true" />
-            <span>
-              {account ? account.nickname : t.signIn}
-              <small>EDH-Tournaments</small>
-            </span>
-          </button>
         </div>
       </section>
       <section>
@@ -171,33 +183,25 @@ export function MenuSheet({
       </section>
       <section>
         <h3>{t.chance}</h3>
-        {result && (
-          <ChanceResult
-            key={result.id}
-            label={result.label}
-            value={result.value}
-            faces={result.faces}
-          />
-        )}
+        {result && <ChanceResult key={result.id} result={result} />}
         <div className="segments is-dice" role="group" aria-label={t.dice}>
           {DICE.map((sides) => (
             <button
               key={sides}
               type="button"
               aria-label={t.die(sides)}
-              onClick={() =>
-                show(
-                  t.die(sides),
-                  Array.from({ length: sides }, (_, face) => String(face + 1)),
-                )
-              }
+              onClick={() => setResult({ id: nextId, sides, value: random(sides) })}
             >
               D{sides}
             </button>
           ))}
         </div>
         <div className="grid-2">
-          <button type="button" className="button" onClick={() => show(t.coin, [t.heads, t.tails])}>
+          <button
+            type="button"
+            className="button"
+            onClick={() => setResult({ id: nextId, heads: random(2) === 1 })}
+          >
             <Coins aria-hidden="true" />
             {t.coin}
           </button>
@@ -276,18 +280,55 @@ export function MenuSheet({
         </div>
       </section>
       <section>
+        <h3>{t.timeSection}</h3>
+        {toggle('turns')}
+        {settings.turns && (
+          <>
+            <p className="hint">{t.timeHint}</p>
+            <div className="segments" role="group" aria-label={t.timeSection}>
+              {(['up', 'down'] as const).map((timer) => (
+                <button
+                  key={timer}
+                  type="button"
+                  aria-pressed={timer === settings.timer}
+                  onClick={() => onSettings({ ...settings, timer })}
+                >
+                  {t.timers[timer]}
+                </button>
+              ))}
+            </div>
+            <div className="segments is-second" role="group" aria-label={t.timerScope}>
+              {(['game', 'turn'] as const).map((timerScope) => (
+                <button
+                  key={timerScope}
+                  type="button"
+                  aria-pressed={timerScope === settings.timerScope}
+                  onClick={() => onSettings({ ...settings, timerScope })}
+                >
+                  {t.timerScopes[timerScope]}
+                </button>
+              ))}
+            </div>
+            {settings.timer === 'down' && (
+              <Stepper
+                label={t.timerMinutes}
+                value={settings.timerMinutes}
+                min={1}
+                onChange={(delta) =>
+                  onSettings({
+                    ...settings,
+                    timerMinutes: nextMinutes(settings.timerMinutes, delta),
+                  })
+                }
+              />
+            )}
+          </>
+        )}
+      </section>
+      <section>
         <h3>{t.settings}</h3>
-        {(['turns', 'vibration', 'animations'] as const).map((key) => (
-          <label className="switch" key={key}>
-            <span>{t[`${key}Setting`]}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={settings[key]}
-              onChange={(event) => onSettings({ ...settings, [key]: event.target.checked })}
-            />
-          </label>
-        ))}
+        {toggle('vibration')}
+        {toggle('animations')}
         <div className="segments" role="group" aria-label={t.language}>
           {(Object.keys(LANGUAGES) as Language[]).map((language) => (
             <button
@@ -301,6 +342,14 @@ export function MenuSheet({
           ))}
         </div>
       </section>
+      <button type="button" className="edh-link" onClick={() => onOpen('account')}>
+        <Swords aria-hidden="true" />
+        <span>
+          EDH-Tournaments
+          <small>{account ? account.nickname : t.edhHint}</small>
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </button>
       {pending && (
         <ConfirmDialog
           title={t.newGameTitle}

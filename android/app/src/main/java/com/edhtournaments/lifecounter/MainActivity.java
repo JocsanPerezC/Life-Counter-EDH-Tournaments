@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(GoogleLoginPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // El teléfono queda en la mesa durante toda la partida.

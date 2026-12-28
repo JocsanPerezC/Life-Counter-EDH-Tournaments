@@ -10,6 +10,7 @@ import {
   restartGame,
   restoreGame,
   rewindTo,
+  seatTime,
   toggleClock,
   undo,
 } from '@/domain/game';
@@ -50,14 +51,14 @@ describe('historial', () => {
     let game = giveTurn(start(), 0, 0);
     game = play(game, hit(1, -5), 10);
     game = passTurn(game, 20);
-    expect([game.active, game.turn]).toEqual([1, 2]);
-    game = undo(game);
+    expect([game.active, game.turn]).toEqual([1, 1]);
+    game = undo(game, 100);
     expect([game.active, game.turn]).toEqual([0, 1]);
-    game = undo(game);
+    game = undo(game, 100);
     expect(lives(game)[1]).toBe(40);
-    game = undo(game);
+    game = undo(game, 100);
     expect([game.active, game.turn]).toEqual([undefined, 0]);
-    expect(undo(game)).toBe(game);
+    expect(undo(game, 100)).toBe(game);
   });
 
   it('deshacer conserva los nombres y comandantes puestos después', () => {
@@ -65,7 +66,7 @@ describe('historial', () => {
     game = play(game, (counter) => renameSeat(counter, 0, 'Ana'), 10);
     game = play(game, (counter) => setCommander(counter, 0, { name: 'Atraxa' }), 20);
     expect(game.log).toHaveLength(1);
-    game = undo(game);
+    game = undo(game, 100);
     expect(game.counter.seats[0]).toMatchObject({
       name: 'Ana',
       commander: { name: 'Atraxa' },
@@ -77,11 +78,11 @@ describe('historial', () => {
     let game = play(start(), hit(0, -1), 0);
     game = play(game, hit(1, -2), 10);
     game = play(game, hit(2, -3), 20);
-    const back = rewindTo(game, game.log[0].id);
+    const back = rewindTo(game, game.log[0].id, 100);
     expect(lives(back)).toEqual([39, 40, 40, 40]);
     expect(back.log).toHaveLength(1);
-    expect(rewindTo(game, game.log[2].id)).toBe(game);
-    expect(rewindTo(game, 99)).toBe(game);
+    expect(rewindTo(game, game.log[2].id, 100)).toBe(game);
+    expect(rewindTo(game, 99, 100)).toBe(game);
   });
 
   it('distingue el daño de comandante de la otra vida perdida', () => {
@@ -107,7 +108,7 @@ describe('historial', () => {
     game = play(game, (counter) => everyoneLoses(counter, 2, 0), 10);
     expect(lives(game)).toEqual([40, 38, 38, 0]);
     expect(game.log).toHaveLength(2);
-    expect(lives(undo(game))).toEqual([40, 40, 40, 0]);
+    expect(lives(undo(game, 100))).toEqual([40, 40, 40, 0]);
   });
 });
 
@@ -122,6 +123,46 @@ describe('turnos y reloj', () => {
     expect(seen).toEqual([0, 1, 3, 2, 0]);
     game = play(game, hit(1, -40), 100);
     expect(passTurn(game, 200).active).toBe(3);
+  });
+
+  it('la cuenta sube al completar la vuelta, no en cada pase', () => {
+    let game = giveTurn(start(), 3, 0);
+    const turns = [game.turn];
+    for (let step = 0; step < 5; step++) {
+      game = passTurn(game, step);
+      turns.push(game.turn);
+    }
+    expect(turns).toEqual([1, 1, 1, 1, 2, 2]);
+  });
+
+  it('la vuelta también se completa si quien empezó ya está fuera', () => {
+    let game = giveTurn(start(), 0, 0);
+    game = play(passTurn(game, 1), hit(0, -40), 2);
+    game = passTurn(passTurn(game, 3), 4);
+    expect([game.active, game.turn]).toEqual([2, 1]);
+    game = passTurn(game, 5);
+    expect([game.active, game.turn]).toEqual([1, 2]);
+  });
+
+  it('cada asiento gasta solo su propio tiempo, y nadie en pausa', () => {
+    let game = giveTurn(start(), 0, 0);
+    game = passTurn(game, 10_000);
+    game = { ...game, clock: toggleClock(game.clock, 15_000) };
+    game = { ...game, clock: toggleClock(game.clock, 60_000) };
+    game = passTurn(game, 62_000);
+    expect(seatTime(game, 0, 70_000)).toEqual({ game: 10_000, turn: 0 });
+    expect(seatTime(game, 1, 70_000)).toEqual({ game: 7_000, turn: 0 });
+    expect(seatTime(game, 3, 70_000)).toEqual({ game: 8_000, turn: 8_000 });
+  });
+
+  it('deshacer un pase devuelve el tiempo; deshacer una vida no lo regala', () => {
+    let game = play(giveTurn(start(), 0, 0), hit(1, -1), 5_000);
+    game = passTurn(game, 10_000);
+    game = undo(game, 14_000);
+    expect(seatTime(game, 0, 14_000)).toEqual({ game: 10_000, turn: 10_000 });
+    expect(seatTime(game, 1, 14_000).game).toBe(0);
+    game = undo(game, 20_000);
+    expect(seatTime(game, 0, 20_000).game).toBe(16_000);
   });
 
   it('el reloj arranca con el primer turno y se puede pausar', () => {
@@ -139,7 +180,14 @@ describe('guardar y reiniciar', () => {
     game = play(game, hit(1, -5), 10);
     const restored = restoreGame(JSON.parse(JSON.stringify(game)), 20);
     expect(restored).toEqual(game);
-    expect(lives(undo(restored!))[1]).toBe(40);
+    expect(lives(undo(restored!, 100))[1]).toBe(40);
+  });
+
+  it('una partida guardada sin tiempos por jugador empieza a contarlos desde ahora', () => {
+    const { spent: _spent, mark: _mark, ...old } = giveTurn(start(), 0, 0);
+    void [_spent, _mark];
+    const restored = restoreGame(JSON.parse(JSON.stringify(old)), 60_000)!;
+    expect(seatTime(restored, 0, 65_000).game).toBe(5_000);
   });
 
   it('descarta lo que no entiende', () => {

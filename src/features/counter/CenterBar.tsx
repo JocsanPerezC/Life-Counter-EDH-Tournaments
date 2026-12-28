@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Crown, History, Menu, SkipForward, Trophy, Undo2 } from 'lucide-react';
+import { Crown, Droplets, History, Menu, Pause, Play, Trophy, Undo2 } from 'lucide-react';
 import { elapsedAt, type Game } from '@/domain/game';
+import { totalMana, type Pool } from '@/domain/mana';
 import { formatClock } from '@/features/counter/seats';
+import { useNow } from '@/features/counter/useNow';
 import { useTexts } from '@/i18n';
 
 /** Franja del centro: deshacer, turno y reloj, pasar turno y menú. */
@@ -18,6 +19,8 @@ export function CenterBar({
   onHistory,
   onMenu,
   onFinish,
+  pool,
+  onMana,
 }: {
   game: Game;
   turns: boolean;
@@ -32,16 +35,14 @@ export function CenterBar({
   onHistory: () => void;
   onMenu: () => void;
   onFinish: () => void;
+  pool: Pool;
+  onMana: () => void;
 }) {
   const t = useTexts();
   const running = turns && game.clock.since !== undefined;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, [running, game.clock]);
+  const now = useNow(running, game.clock);
   const time = formatClock(elapsedAt(game.clock, now));
+  const mana = totalMana(pool);
   return (
     <nav className="center-bar" style={{ gridRow }}>
       <button
@@ -74,18 +75,35 @@ export function CenterBar({
         <>
           <button
             type="button"
-            className="is-wide"
+            className="is-wide is-turn"
             aria-label={`${t.turn(game.turn)}, ${time}. ${running ? t.pauseClock : t.resumeClock}`}
             onClick={onClock}
           >
             <b key={game.turn}>{t.turn(game.turn)}</b>
-            <span className={running ? '' : 'is-paused'}>{time}</span>
+            <span className={running ? undefined : 'is-paused'}>
+              {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+              {time}
+            </span>
           </button>
-          <button type="button" className="is-primary" aria-label={t.nextTurn} onClick={onNext}>
-            <SkipForward aria-hidden="true" />
+          <button type="button" className="is-primary is-next" onClick={onNext}>
+            {t.nextTurn}
           </button>
         </>
       )}
+      <button
+        type="button"
+        className="is-mana"
+        aria-label={t.manaButton(mana, pool.storm)}
+        disabled={busy}
+        onClick={onMana}
+      >
+        <Droplets aria-hidden="true" />
+        {mana + pool.storm > 0 && (
+          <small key={`${mana}-${pool.storm}`}>
+            {[mana > 0 && mana, pool.storm > 0 && `S${pool.storm}`].filter(Boolean).join(' · ')}
+          </small>
+        )}
+      </button>
       <button type="button" aria-label={t.menu} disabled={busy} onClick={onMenu}>
         <Menu aria-hidden="true" />
       </button>

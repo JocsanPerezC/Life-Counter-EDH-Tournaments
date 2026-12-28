@@ -8,7 +8,8 @@
   padding: 0;
   overflow: hidden;
   border: 0;
-  background: var(--background);
+  /* La trama de EDH-Tournaments. */
+  background: var(--background) url('/bg-pattern.svg') center / 26rem;
   color: inherit;
 }
 .sheet::backdrop {
@@ -66,7 +67,19 @@
   font-size: 1rem;
   font-weight: 700;
 }
+.sheet__body > section {
+  margin-bottom: 0.8rem;
+  padding: 0.85rem 0.9rem 0.95rem;
+  border: 2px solid var(--ink);
+  border-radius: 1.2rem;
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.sheet__body > section > h3:first-child {
+  margin-top: 0;
+}
 .sheet__footer {
+  background: var(--paper);
   padding: 0.7rem 1.1rem calc(1rem + var(--safe-bottom));
   border-top: 1.5px solid var(--border);
 }
@@ -368,27 +381,51 @@
 .chance-result {
   display: grid;
   justify-items: center;
-  margin-bottom: 0.5rem;
-  padding: 0.6rem;
-  border: 2px dashed var(--border);
-  border-radius: 0.9rem;
-  animation: land 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  margin-bottom: 0.6rem;
 }
-.chance-result.is-rolling strong {
-  animation: roll 160ms linear infinite;
-}
-.chance-result span {
+.chance-result output {
   color: var(--ink-soft);
 }
 .chance-result strong {
-  font-size: 2.4rem;
-  line-height: 1.05;
+  color: var(--ink);
+  font-size: 1.15rem;
 }
-@keyframes land {
-  from {
-    transform: scale(1.15);
-    opacity: 0.3;
-  }
+.die {
+  width: 168px;
+  height: 168px;
+}
+.coin {
+  display: grid;
+  height: 168px;
+  place-items: center;
+  perspective: 600px;
+}
+.coin__sides {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  transform-style: preserve-3d;
+}
+.coin__sides.is-tails {
+  transform: rotateX(180deg);
+}
+.coin__sides span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--turn);
+  box-shadow: inset 0 0 0 6px rgb(255 255 255 / 0.35);
+  font-size: 1.5rem;
+  font-weight: 700;
+  place-items: center;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.coin__sides span:last-child {
+  background: #d9dbe4;
+  transform: rotateX(180deg);
 }
 
 .history {

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type OpenSheet =
-  { kind: 'seat'; index: number } | { kind: 'menu' | 'history' | 'finish' | 'games' | 'account' };
+  | { kind: 'seat'; index: number; rotation: number }
+  | { kind: 'mana'; rotation: number }
+  | { kind: 'menu' | 'history' | 'finish' | 'games' | 'account' };
 
 /** La hoja abierta. Cuenta como un paso del historial del navegador: «atrás» la cierra. */
 export function useSheet() {

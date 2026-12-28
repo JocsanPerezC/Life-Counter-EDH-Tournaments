@@ -14,9 +14,6 @@
   width: 100%;
   margin-block: 0.25rem;
 }
-.button.is-row {
-  grid-column: 1 / -1;
-}
 .button.is-quiet {
   border-color: transparent;
   background: transparent;
@@ -35,6 +32,9 @@
 }
 .is-tabs button {
   flex: 1 1 auto;
+}
+.segments.is-second {
+  margin-block: 0.4rem 0.6rem;
 }
 .segments.is-dice {
   margin-bottom: 0.5rem;
@@ -274,4 +274,122 @@
 }
 .center-bar button.is-winner {
   background: var(--turn);
+}
+
+/* Maná: colores suaves de cada tipo, siempre con su nombre y su dibujo. */
+.mana-grid {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.6rem;
+}
+.mana {
+  display: flex;
+  min-height: 5.4rem;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 1.1rem;
+  background: var(--mana);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.mana.is-white {
+  --mana: #fff3c4;
+}
+.mana.is-blue {
+  --mana: #bfe0fb;
+}
+.mana.is-black {
+  --mana: #cfc6d6;
+}
+.mana.is-red {
+  --mana: #fbc4b4;
+}
+.mana.is-green {
+  --mana: #bfe6c9;
+}
+.mana.is-colorless {
+  --mana: #e4e2dc;
+}
+.mana.is-storm {
+  --mana: #dcd2ff;
+  grid-column: 1 / -1;
+}
+.mana button {
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+}
+.mana button:active:not(:disabled) {
+  background: rgb(17 17 17 / 0.1);
+}
+.mana button:first-child {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.55rem 0.7rem;
+}
+.mana button:last-child {
+  width: 2.9rem;
+  flex: none;
+  border-left: 1.5px solid rgb(17 17 17 / 0.25);
+  font-size: 1.5rem;
+}
+.mana button:disabled {
+  opacity: 0.35;
+}
+.mana span {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.mana svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.mana output {
+  font-size: 2.1rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Última opción del menú: lleva a la pantalla de EDH-Tournaments. */
+.edh-link {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: 1.2rem;
+  background: var(--accent);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: left;
+}
+.edh-link span {
+  min-width: 0;
+  flex: 1;
+}
+.edh-link small {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.edh-link:active {
+  box-shadow: none;
+  transform: translate(3px, 3px);
+}
+/* Acostada caben todos sin deslizar: cuatro por fila y storm en dos espacios. */
+@container (min-width: 36rem) {
+  .mana-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .mana.is-storm {
+    grid-column: span 2;
+  }
 }

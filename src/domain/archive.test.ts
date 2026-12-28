@@ -53,14 +53,15 @@ describe('partidas guardadas', () => {
       method: 'combo',
       first: 1,
       duration: 90_000,
-      turns: 2,
+      turns: 1,
     });
     expect(saved.lives).toEqual([
       [40, 40],
       [35, 40],
       [35, 0],
     ]);
-    expect(saved.players[1]).toMatchObject({ name: 'Luis', life: 0, out: 'life' });
+    expect(saved.players[1]).toMatchObject({ name: 'Luis', life: 0, out: 'life', time: 5000 });
+    expect(saved.players[0].time).toBe(85_000);
     expect(archiveGame(game, { method: 'combo' }, 0).method).toBeUndefined();
     expect(restoreArchive(JSON.parse(JSON.stringify([saved, { id: 3 }, null])))).toEqual([saved]);
   });
@@ -68,7 +69,7 @@ describe('partidas guardadas', () => {
   it('quién empezó se olvida al deshacer el primer turno', () => {
     const game = giveTurn(people(['Ana', 'Luis']), 1, 0);
     expect(game.first).toBe(1);
-    expect(undo(game).first).toBeUndefined();
+    expect(undo(game, 1).first).toBeUndefined();
   });
 
   it('la gráfica de una partida larga se recorta sin perder los extremos', () => {

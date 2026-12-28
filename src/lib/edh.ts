@@ -8,13 +8,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Person } from '@/domain/archive';
 import type { Commander } from '@/domain/lifeCounter';
 import { findTable, type TournamentTable } from '@/domain/tournament';
+import { chooseGoogleAccount } from '@/lib/google';
 
 export const EDH_SITE = 'https://edh-tournaments.vercel.app';
 const DATABASE_URL = 'https://efxqjxrxoryakoipovtn.supabase.co';
 /** Clave pública, la misma que la web entrega a cualquier visitante. Nunca una `service_role`. */
 const PUBLISHABLE_KEY = 'sb_publishable_AnEvXGNvZMGha3bUyCLYbQ_XI7e5FO_';
-/** Tiene que estar en Supabase → Authentication → URL Configuration → Redirect URLs. */
-export const LOGIN_RETURN = 'com.edhtournaments.lifecounter://login';
 
 export interface Deck {
   id: string;
@@ -34,7 +33,7 @@ export interface MyTournament {
   slug: string;
   participant: string;
 }
-export type SignInError = 'credentials' | 'unconfirmed' | 'network';
+export type SignInError = 'credentials' | 'unconfirmed' | 'network' | 'google';
 export type LoadedTable = TournamentTable | 'missing' | 'private';
 
 type Row = Record<string, unknown>;
@@ -53,7 +52,7 @@ let connection: Promise<SupabaseClient> | undefined;
 function database() {
   connection ??= import('@supabase/supabase-js').then(({ createClient }) =>
     createClient(DATABASE_URL, PUBLISHABLE_KEY, {
-      auth: { storageKey: 'life-counter.session', flowType: 'pkce', detectSessionInUrl: false },
+      auth: { storageKey: 'life-counter.session', detectSessionInUrl: false },
     }),
   );
   connection.catch(() => (connection = undefined));
@@ -71,25 +70,15 @@ export async function signIn(email: string, password: string): Promise<SignInErr
   }
 }
 
-/** Google no deja entrar dentro de una app: abre el navegador y vuelve por LOGIN_RETURN. */
-export async function openGoogle() {
-  const { data, error } = await (
+/** Entra con el selector de cuentas del teléfono. Devuelve falso si la persona lo cerró. */
+export async function signInWithGoogle() {
+  const chosen = await chooseGoogleAccount();
+  if (!chosen) return false;
+  const { error } = await (
     await database()
-  ).auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: LOGIN_RETURN, skipBrowserRedirect: true },
-  });
+  ).auth.signInWithIdToken({ provider: 'google', token: chosen.idToken, nonce: chosen.nonce });
   if (error) throw error;
-  await Browser.open({ url: data.url });
-}
-
-/** Termina la entrada con Google. Devuelve falso si el enlace no era de eso o no sirvió. */
-export async function finishGoogle(link: string) {
-  if (!link.startsWith(LOGIN_RETURN)) return false;
-  const code = new URL(link).searchParams.get('code');
-  if (!code) return false;
-  const { error } = await (await database()).auth.exchangeCodeForSession(code);
-  return !error;
+  return true;
 }
 
 /** Cierra la sesión solo en este celular: la web sigue abierta. */

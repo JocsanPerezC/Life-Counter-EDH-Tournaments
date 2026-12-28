@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { facingRotation } from '@/domain/tilt';
 
-export function vibrate(milliseconds: number) {
+export function vibrate(milliseconds: number | number[]) {
   navigator.vibrate?.(milliseconds);
 }
 
@@ -29,6 +30,23 @@ export function useWakeLock() {
       document.removeEventListener('visibilitychange', request);
       void lock?.release().catch(() => undefined);
     };
+  }, []);
+}
+
+/** Dice cuánto girar algo para quien tiene el teléfono inclinado; sin sensor o acostado, nada. */
+export function useFacing() {
+  const latest = useRef<number>(undefined);
+  useEffect(() => {
+    const read = ({ beta, gamma }: DeviceOrientationEvent) => {
+      latest.current = beta === null || gamma === null ? undefined : facingRotation(beta, gamma);
+    };
+    window.addEventListener('deviceorientation', read);
+    return () => window.removeEventListener('deviceorientation', read);
+  }, []);
+  return useCallback(() => {
+    // Si el sistema ya giró la pantalla, lo que está derecho es la pantalla misma.
+    if (latest.current !== undefined && window.screen.orientation?.angle) return 0;
+    return latest.current;
   }, []);
 }
 

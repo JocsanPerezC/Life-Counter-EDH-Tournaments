@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   Biohazard,
   Castle,
+  ChevronDown,
   Crown,
   Gem,
   Radiation,
@@ -33,6 +41,7 @@ export function Seat({
   initiative,
   active,
   highlighted,
+  clock,
   onChange,
   onOpen,
 }: {
@@ -47,6 +56,8 @@ export function Seat({
   initiative: boolean;
   active: boolean;
   highlighted: boolean;
+  /** El tiempo de este jugador (SeatClock). */
+  clock?: ReactNode;
   onChange: (delta: number) => void;
   onOpen: () => void;
 }) {
@@ -176,7 +187,8 @@ export function Seat({
             aria-label={t.openSeat(name)}
             onClick={onOpen}
           >
-            {name}
+            <span>{name}</span>
+            <ChevronDown aria-hidden="true" />
           </button>
           {seat.commander && (
             <span className="seat__commander">{shortCommander(seat.commander.name)}</span>
@@ -213,7 +225,12 @@ export function Seat({
               ))}
           </ul>
         </div>
-        {active && <span className="seat__turn">{t.yourTurn}</span>}
+        {(active || (clock && !out)) && (
+          <div className={`seat__turn${active ? '' : ' is-waiting'}`}>
+            {active && <span>{t.yourTurn}</span>}
+            {clock}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -1,5 +1,5 @@
 /** Partidas terminadas: qué se guarda de cada una y las estadísticas que salen de ahí. */
-import { elapsedAt, type Game } from '@/domain/game';
+import { elapsedAt, seatTime, type Game } from '@/domain/game';
 import { outReason, type Commander, type OutReason } from '@/domain/lifeCounter';
 
 /** Las mismas formas de victoria que EDH-Tournaments (src/domain/winMethods.ts). */
@@ -19,6 +19,8 @@ export interface ArchivedPlayer {
   commander?: Commander;
   life: number;
   out?: OutReason;
+  /** Tiempo que usó en sus turnos, si se llevaron. */
+  time?: number;
 }
 
 export interface ArchivedGame {
@@ -87,13 +89,14 @@ export function archiveGame(
     duration: elapsedAt(game.clock, now),
     turns: game.turn,
     startingLife: counter.startingLife,
-    players: counter.seats.map((seat) => {
+    players: counter.seats.map((seat, index) => {
       const out = outReason(seat);
       return {
         ...(seat.name ? { name: seat.name } : {}),
         ...(seat.commander ? { commander: seat.commander } : {}),
         life: seat.life,
         ...(out ? { out } : {}),
+        ...(game.turn > 0 ? { time: seatTime(game, index, now).game } : {}),
       };
     }),
     ...(result.winner === undefined ? {} : { winner: result.winner }),

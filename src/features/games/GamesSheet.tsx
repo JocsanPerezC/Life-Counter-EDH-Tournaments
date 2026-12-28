@@ -51,9 +51,13 @@ function GameCard({ game, onDelete }: { game: ArchivedGame; onDelete: () => void
                 <SeatDot index={index} />
                 <span>
                   {names[index]}
-                  {(player.commander || game.first === index) && (
+                  {(player.commander || game.first === index || player.time !== undefined) && (
                     <small>
-                      {[player.commander?.name, game.first === index && t.wentFirst]
+                      {[
+                        player.commander?.name,
+                        game.first === index && t.wentFirst,
+                        player.time !== undefined && formatClock(player.time),
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </small>

@@ -47,6 +47,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Entrar con Google sin salir de la app (GoogleLoginPlugin.java).
+    implementation "androidx.credentials:credentials:$rootProject.ext.androidxCredentialsVersion"
+    implementation "androidx.credentials:credentials-play-services-auth:$rootProject.ext.androidxCredentialsVersion"
+    implementation "com.google.android.libraries.identity.googleid:googleid:$rootProject.ext.googleIdVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

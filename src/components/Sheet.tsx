@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { RotateCw, X } from 'lucide-react';
 import { useTexts } from '@/i18n';
 
-/** Hoja a pantalla completa. Puede girarse para mirar al jugador que la abrió. */
+/** Hoja a pantalla completa. Con `rotation` mira a quien la abrió y tiene un botón para girarla. */
 export function Sheet({
   title,
   subtitle,
-  rotation = 0,
+  rotation,
   footer,
   children,
   onClose,
@@ -21,7 +21,7 @@ export function Sheet({
   const t = useTexts();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [turned, setTurned] = useState(rotation);
+  const [turned, setTurned] = useState(rotation ?? 0);
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -46,7 +46,7 @@ export function Sheet({
             <h2 id={id}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          {rotation !== 0 && (
+          {rotation !== undefined && (
             <button
               type="button"
               className="round-button"
