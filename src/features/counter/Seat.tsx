@@ -70,6 +70,8 @@ export function Seat({
 }) {
   const t = useTexts();
   const [recent, setRecent] = useState(0);
+  // El arte que no se pudo bajar (sin conexión): en su lugar se lee el nombre del comandante.
+  const [missingArt, setMissingArt] = useState<string>();
   // El último cambio de vida, venga de aquí o de otra hoja, para animarlo hacia arriba o abajo.
   const [shown, setShown] = useState({ life: seat.life, step: 0 });
   if (shown.life !== seat.life) setShown({ life: seat.life, step: seat.life - shown.life });
@@ -119,6 +121,8 @@ export function Seat({
   });
 
   const out = outReason(seat);
+  const art = seat.commander?.image;
+  const hasArt = art !== undefined && art !== missingArt;
   const damage = highestCommanderDamage(seat);
   const tax = (seat.casts[0] + seat.casts[1]) * TAX_STEP;
   // Solo lo que está en juego.
@@ -174,8 +178,14 @@ export function Seat({
         className={`seat__face${place.rotation % 180 ? ' is-sideways' : ''}`}
         style={{ '--rotation': `${place.rotation}deg` } as CSSProperties}
       >
-        {seat.commander?.image && (
-          <img className="seat__art" src={seat.commander.image} alt="" draggable={false} />
+        {hasArt && (
+          <img
+            className="seat__art"
+            src={art}
+            alt=""
+            draggable={false}
+            onError={() => setMissingArt(art)}
+          />
         )}
         <button type="button" className="seat__half" aria-label={t.lose(name)} {...press(-1)}>
           <span aria-hidden="true">−</span>
@@ -209,7 +219,9 @@ export function Seat({
             <ChevronDown aria-hidden="true" />
           </button>
           {seat.commander && (
-            <span className="seat__commander">{shortCommander(seat.commander.name)}</span>
+            <span className={hasArt ? 'sr-only' : 'seat__commander'}>
+              {shortCommander(seat.commander.name)}
+            </span>
           )}
           {/* Claves con prefijo: la vida y el cambio reciente pueden valer lo mismo (−1 y −1). */}
           <div className="seat__life" aria-live="polite">

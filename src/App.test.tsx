@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { newGame } from '@/domain/game';
+import { freshCounter, setCommander } from '@/domain/lifeCounter';
 import * as edh from '@/lib/edh';
 
 vi.mock('@/lib/edh', () => ({
@@ -118,12 +120,40 @@ describe('la mesa', () => {
   it('elige quién empieza, muestra el turno y lo pasa', () => {
     render(<App />);
     tap('¿Quién empieza?');
+    tap('Al azar');
     expect(screen.getByText('Tu turno')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Turno 1/ })).toBeInTheDocument();
     for (let pass = 0; pass < 3; pass++) tap('Pasar turno');
     expect(screen.getByRole('button', { name: /^Turno 1/ })).toBeInTheDocument();
     tap('Pasar turno');
     expect(screen.getByRole('button', { name: /^Turno 2/ })).toBeInTheDocument();
+  });
+
+  it('también se puede elegir a mano quién empieza, y corregirlo desde el menú', () => {
+    render(<App />);
+    const seat = (name: string) => within(screen.getByRole('region', { name }));
+    tap('¿Quién empieza?');
+    tap('Jugador 3');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(seat('Jugador 3').getByText('Tu turno')).toBeInTheDocument();
+    tap('Menú');
+    tap('¿Quién empieza?');
+    tap('Jugador 2');
+    expect(seat('Jugador 2').getByText('Tu turno')).toBeInTheDocument();
+    for (let pass = 0; pass < 4; pass++) tap('Pasar turno');
+    expect(screen.getByRole('button', { name: /^Turno 2/ })).toBeInTheDocument();
+  });
+
+  it('el nombre del comandante solo se ve si falta su arte', () => {
+    const game = newGame(
+      setCommander(freshCounter(4, 40), 0, { name: 'Talrand, Sky Summoner', image: 'https://x/t' }),
+    );
+    localStorage.setItem('life-counter.game', JSON.stringify(game));
+    render(<App />);
+    expect(screen.getByText('Talrand')).toHaveClass('sr-only');
+    fireEvent.error(document.querySelector('.seat__art')!);
+    expect(document.querySelector('.seat__art')).toBeNull();
+    expect(screen.getByText('Talrand')).toHaveClass('seat__commander');
   });
 
   it('cada jugador tiene su temporizador y avisa cuando se acaba', () => {
@@ -139,6 +169,7 @@ describe('la mesa', () => {
     }
     tap('Cerrar');
     tap('¿Quién empieza?');
+    tap('Al azar');
     const mine = () => screen.getByText('Tu turno').parentElement;
     act(() => vi.advanceTimersByTime(20_000));
     expect(mine()).toHaveTextContent('00:40');
@@ -161,6 +192,7 @@ describe('la mesa', () => {
     // Solo turnos: nada de tiempo en la mesa.
     flip('Tiempo');
     tap('¿Quién empieza?');
+    tap('Al azar');
     expect(screen.getByText('Turno 1')).toBeInTheDocument();
     expect(document.querySelector('time')).toBeNull();
     expect(screen.getByRole('button', { name: 'Pasar turno' })).toBeInTheDocument();
@@ -245,6 +277,7 @@ describe('la mesa', () => {
   it('cuenta maná y storm, y los vacía al pasar el turno', () => {
     render(<App />);
     tap('¿Quién empieza?');
+    tap('Al azar');
     tap(/^Maná y storm/);
     tap('Sumar a Rojo');
     tap('Sumar a Rojo');
@@ -695,6 +728,7 @@ describe('los formatos', () => {
     store('bounty', [card('Sleepy Sovka', 'Card', 'x'), card('The Outsider', 'Card', 'x')]);
     await choose('Bounty');
     tap('¿Quién empieza?');
+    tap('Al azar');
     expect(screen.getByText('Sin recompensa por ahora')).toBeInTheDocument();
     for (let pass = 0; pass < 9; pass++) tap('Pasar turno');
     expect(screen.getByText('Se busca · paga 2 Tesoros')).toBeInTheDocument();

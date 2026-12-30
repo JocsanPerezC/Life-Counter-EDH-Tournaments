@@ -13,6 +13,7 @@ import {
   seatTime,
   toggleClock,
   undo,
+  type Game,
 } from '@/domain/game';
 import {
   changeCommanderDamage,
@@ -154,6 +155,25 @@ describe('turnos y reloj', () => {
       turns.push(game.turn);
     }
     expect(turns).toEqual([1, 1, 1, 1, 2, 2]);
+  });
+
+  it('mientras nadie pase, dar el turno corrige quién empieza, y se puede deshacer', () => {
+    const rounds = (game: Game) => {
+      const turns = [];
+      for (let step = 0; step < 4; step++) {
+        game = passTurn(game, step);
+        turns.push(game.turn);
+      }
+      return turns;
+    };
+    const game = giveTurn(giveTurn(start(), 0, 0), 3, 5);
+    expect([game.turn, game.first]).toEqual([1, 3]);
+    expect(rounds(game)).toEqual([1, 1, 1, 2]);
+    const back = undo(game, 10);
+    expect([back.active, back.first]).toEqual([0, 0]);
+    expect(rounds(back)).toEqual([1, 1, 1, 2]);
+    // Con la partida andando ya no cambia quién empezó.
+    expect(giveTurn(passTurn(game, 20), 0, 30).first).toBe(3);
   });
 
   it('la vuelta también se completa si quien empezó ya está fuera', () => {

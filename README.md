@@ -13,11 +13,11 @@ Hermano de [EDH Tournaments](https://edh-tournaments.vercel.app). Funciona sin c
 ## Qué hace
 
 - **Mesa:** cada asiento mira a su jugador. Un toque suma o resta 1; mantener presionado va de 10 en 10.
-- **Ficha de cada jugador:** daño de comandante por rival (también con dos comandantes), veneno, impuesto, energía, experiencia, radiación, monarca e iniciativa. El arte del comandante, desde Scryfall, queda de fondo.
+- **Ficha de cada jugador:** daño de comandante por rival (también con dos comandantes), veneno, impuesto, energía, experiencia, radiación, monarca e iniciativa. El arte del comandante, desde Scryfall, queda de fondo; su nombre solo sale si no hay arte.
 - **Mulligans** por jugador: dice con cuántas cartas se empieza. El primero gratis se puede apagar en los ajustes.
 - **Historial:** cada cambio queda anotado por turno; se puede deshacer el último o volver a un momento anterior.
 - **Turnos y tiempo**, cada uno con su interruptor: el turno sube al completar la vuelta y salta a quien ya quedó fuera. Cada jugador tiene su cronómetro o temporizador, por partida o por turno, igual para todos.
-- **Menú:** restar vida a todos a la vez, dados, moneda, quién empieza, vida inicial y acomodo de la mesa.
+- **Menú:** restar vida a todos a la vez, dados, moneda, quién empieza (al azar o a mano), vida inicial y acomodo de la mesa.
 - **Maná y storm** a un toque desde la mesa; se vacían solos al pasar el turno.
 - **Contadores propios** por jugador (tesoros, pistas o lo que haga falta), Bendición de la Ciudad, y día y noche.
 - **Buscador de cartas:** texto oficial, texto en español y aclaraciones de reglas (Scryfall, con conexión).

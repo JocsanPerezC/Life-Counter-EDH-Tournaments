@@ -68,6 +68,8 @@ interface Moment {
   /** Vuelta de la mesa: sube cuando el turno regresa a quien empezó. */
   turn: number;
   active?: number;
+  /** Quién jugó el primer turno. */
+  first?: number;
   /** Cómo van las cartas del centro, en los formatos que las usan. */
   mode?: ModePlay;
 }
@@ -104,8 +106,6 @@ export interface Game extends Moment, SeatTimes {
   /** Lo que el formato pone en el centro de la mesa, si pone algo. */
   setup?: ModeSetup;
   clock: Clock;
-  /** Quién jugó el primer turno. */
-  first?: number;
   /** Torneo en el que se juega, cuando no es la mesa oficial. */
   event?: string;
   /** Mesa oficial: al terminar, su resultado se envía a quien organiza. */
@@ -240,7 +240,7 @@ export const rematch = (game: Game): Game => restartGame(leaveTournament(game));
 export const hasStarted = ({ log, turn, clock }: Game) =>
   log.length > 0 || turn > 0 || clock.since !== undefined || clock.elapsed > 0;
 
-function moment({ counter, turn, active, mode }: Game): Moment {
+function moment({ counter, turn, active, first, mode }: Game): Moment {
   const seats = counter.seats.map(
     ({ name: _name, commander: _commander, player: _player, ...seat }) => {
       void _name;
@@ -253,6 +253,7 @@ function moment({ counter, turn, active, mode }: Game): Moment {
     counter: { ...counter, seats },
     turn,
     ...(active === undefined ? {} : { active }),
+    ...(first === undefined ? {} : { first }),
     ...(mode ? { mode } : {}),
   };
 }
@@ -415,10 +416,11 @@ function settle(game: Game, now: number): SeatTimes {
 
 function restoreMoment(
   game: Game,
-  { before: { counter, turn, active, mode }, times }: LogEntry,
+  { before, times }: LogEntry,
   log: LogEntry[],
   now: number,
 ): Game {
+  const { counter, turn, active, mode } = before;
   // En el mismo turno el tiempo sigue corriendo; si cambia, cada quien recupera el que tenía.
   const sameTurn = turn === game.turn && active === game.active;
   const restored = times
@@ -432,7 +434,8 @@ function restoreMoment(
     blessing: seat.blessing ?? false,
     ...identity(game.counter.seats[index]),
   }));
-  const first = turn === 0 ? undefined : game.first;
+  // Una entrada guardada con una versión vieja no dice quién empezó.
+  const first = turn === 0 ? undefined : (before.first ?? game.first);
   return {
     ...game,
     ...(sameTurn ? {} : restored),
@@ -460,17 +463,21 @@ export function rewindTo(game: Game, id: number, now: number): Game {
 const modeTurn = ({ setup, mode }: Game, turn: number) =>
   setup && mode ? { mode: startTurn(setup, mode, turn) } : {};
 
-/** Le da el turno a un asiento. La primera vez empieza la cuenta de turnos y el reloj. */
+/**
+ * Le da el turno a un asiento. La primera vez empieza la cuenta de turnos y el reloj; si quien
+ * empezó todavía no ha pasado, corrige quién empieza.
+ */
 export function giveTurn(game: Game, seat: number, now: number): Game {
   if (game.active === seat) return game;
   const first = game.turn === 0;
+  const correction = game.turn === 1 && game.active === game.first;
   return {
     ...game,
     ...settle(game, now),
     active: seat,
     turn: first ? 1 : game.turn,
     ...modeTurn(game, first ? 1 : game.turn),
-    ...(first ? { first: seat } : {}),
+    ...(first || correction ? { first: seat } : {}),
     clock: first && game.clock.since === undefined ? resume(game.clock, now) : game.clock,
     log: record(game, now, []),
   };

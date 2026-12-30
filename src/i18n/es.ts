@@ -8,6 +8,7 @@ export const es = {
   history: 'Historial',
   turn: (number: number) => `Turno ${number}`,
   start: '¿Quién empieza?',
+  orPickFirst: 'O elige a alguien',
   nextTurn: 'Pasar turno',
   yourTurn: 'Tu turno',
   pauseClock: 'Pausar el reloj',

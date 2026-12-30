@@ -40,6 +40,7 @@ import { Seat } from '@/features/counter/Seat';
 import { SeatSheet } from '@/features/counter/SeatSheet';
 import { seatName } from '@/features/counter/seats';
 import { SeatClock } from '@/features/counter/SeatClock';
+import { StartSheet } from '@/features/counter/StartSheet';
 import { useRoulette } from '@/features/counter/useRoulette';
 import { useSheet } from '@/features/counter/useSheet';
 import { Celebration } from '@/features/games/Celebration';
@@ -168,25 +169,33 @@ export function CounterScreen({
     tap(20);
     table.roll();
   };
-  const chooseFirst = () => {
+  const begin = (seat: number) => {
+    turnTo(seat);
+    setAnnouncement(t.starts(seatName(counter, seat, t)));
+  };
+  const startWith = (seat: number) => {
+    close();
+    begin(seat);
+  };
+  const startAtRandom = () => {
     close();
     setAnnouncement('');
+    const chosen = random(counter.players) - 1;
+    spin(turnOrder(counter.players, layout), chosen, () => {
+      begin(chosen);
+      tap(60);
+    });
+  };
+  const chooseFirst = () => {
     // En Archenemy empieza el villano; si falta elegirlo, primero eso.
     if (setup?.kind === 'archenemy') {
       if (villain === undefined) openMode();
-      else {
-        turnTo(villain);
-        setAnnouncement(t.starts(seatName(counter, villain, t)));
-      }
+      else startWith(villain);
       return;
     }
-    const order = turnOrder(counter.players, layout);
-    const chosen = random(counter.players) - 1;
-    spin(order, chosen, () => {
-      turnTo(chosen);
-      tap(60);
-      setAnnouncement(t.starts(seatName(counter, chosen, t)));
-    });
+    // Sin turnos no hay a quién marcar: solo sirve el sorteo.
+    if (settings.turns) open({ kind: 'start', rotation: tableRotation() });
+    else startAtRandom();
   };
 
   return (
@@ -327,6 +336,15 @@ export function CounterScreen({
                 }
               : undefined
           }
+          onClose={close}
+        />
+      )}
+      {sheet?.kind === 'start' && (
+        <StartSheet
+          counter={counter}
+          rotation={sheet.rotation}
+          onRandom={startAtRandom}
+          onPick={startWith}
           onClose={close}
         />
       )}

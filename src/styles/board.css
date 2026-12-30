@@ -311,6 +311,10 @@
   translate: -50% 0;
   white-space: nowrap;
 }
+.center-bar.is-passing p.center-bar__table {
+  left: 0;
+  translate: none;
+}
 .center-bar .center-bar__table svg {
   width: 0.85rem;
   height: 0.85rem;
@@ -349,10 +353,56 @@
 }
 /* Dice lo que hace: un ícono aquí se confundía con pausar. */
 .center-bar button.is-next {
-  width: 5rem;
-  padding: 0 0.3rem;
-  font-size: 0.98rem;
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 5.8rem;
+  margin: -1.35rem 0;
+  padding: 0 0.85rem;
+  grid-column: 2;
+  border-width: 3px;
+  border-radius: 50%;
+  /* El aro del color de la mesa lo separa de los asientos. */
+  box-shadow:
+    2px 3px 0 var(--ink),
+    1px 1px 0 6px var(--table);
+  font-size: 1.12rem;
   line-height: 1.05;
+}
+.center-bar button.is-next:active:not(:disabled) {
+  box-shadow: -1px -1px 0 6px var(--table);
+}
+/* Arriba está la franja del formato: baja un poco para no taparla. */
+.has-mode .center-bar button.is-next {
+  margin: -0.6rem 0 -2.1rem;
+}
+/* Con turnos, pasar va al centro y sobresale donde se juntan los asientos. */
+.center-bar.is-passing {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 5.8rem minmax(0, 1fr);
+}
+.center-bar.is-passing > * {
+  grid-row: 1;
+}
+.center-bar.is-passing .is-undo {
+  grid-column: 1;
+  justify-self: start;
+}
+.center-bar.is-passing .is-turn {
+  grid-column: 1;
+  margin-left: 3.4rem;
+  padding: 0 0.15rem;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+.center-bar.is-passing .has-badge {
+  width: calc(50% - 0.225rem);
+  grid-column: 3;
+  justify-self: start;
+}
+.center-bar.is-passing .has-badge:last-child {
+  justify-self: end;
 }
 /* Turno arriba y reloj abajo: deja sitio al botón de maná. */
 .center-bar button.is-turn {
@@ -387,13 +437,15 @@
 
 /* De día o de noche, la mesa cambia de color. */
 .counter {
+  --table: var(--background);
+  background: var(--table);
   transition: background 600ms ease;
 }
 .counter.is-day {
-  background: #ffe9a8;
+  --table: #ffe9a8;
 }
 .counter.is-night {
-  background: #1d2347;
+  --table: #1d2347;
 }
 .counter.is-night .center-bar p {
   color: #fff;

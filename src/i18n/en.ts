@@ -10,6 +10,7 @@ export const en: Texts = {
   history: 'History',
   turn: (number) => `Turn ${number}`,
   start: 'Who goes first?',
+  orPickFirst: 'Or pick someone',
   nextTurn: 'Pass turn',
   yourTurn: 'Your turn',
   pauseClock: 'Pause the clock',

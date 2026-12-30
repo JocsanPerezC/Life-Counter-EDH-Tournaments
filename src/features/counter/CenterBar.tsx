@@ -66,8 +66,9 @@ export function CenterBar({
   const time = formatClock(elapsedAt(game.clock, now));
   const mana = totalMana(pool);
   const { daytime } = game.counter;
+  const passing = !ended && turns && game.active !== undefined;
   return (
-    <nav className="center-bar" style={{ gridRow }}>
+    <nav className={`center-bar${passing ? ' is-passing' : ''}`} style={{ gridRow }}>
       {game.tournament && (
         <p className="center-bar__table">
           <Swords aria-hidden="true" />
@@ -76,6 +77,7 @@ export function CenterBar({
       )}
       <button
         type="button"
+        className="is-undo"
         aria-label={t.undo}
         disabled={busy || !game.log.length}
         onClick={onUndo}
@@ -111,7 +113,7 @@ export function CenterBar({
           {starter === undefined ? t.start : t.starts(starter)}
         </button>
       )}
-      {!ended && turns && game.active !== undefined && (
+      {passing && (
         <>
           {clock ? (
             <button
@@ -127,7 +129,7 @@ export function CenterBar({
               </span>
             </button>
           ) : (
-            <p>
+            <p className="is-turn">
               <b key={game.turn}>{t.turn(game.turn)}</b>
             </p>
           )}
