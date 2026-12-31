@@ -1,0 +1,267 @@
+/* Torneo: la ronda y la mesa en el botón grande, la espera entre rondas y elegir los asientos. */
+
+/* Botón con franja: como el nombre en el borde de arriba de una carta. */
+.center-bar button.has-table {
+  height: 5.1rem;
+  margin: -1rem 0;
+  padding: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+}
+.center-bar button.has-table.is-wide {
+  position: relative;
+  z-index: 2;
+  border-width: 2.5px;
+  border-radius: 1.15rem;
+}
+.center-bar .table-tag {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.center-bar .table-tag > span {
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.18rem;
+  padding: 0.26rem 0.32rem 0.3rem;
+  color: inherit;
+}
+.center-bar .table-tag > span + span {
+  border-left: 1.5px solid rgb(255 253 247 / 0.3);
+}
+.center-bar .table-tag b {
+  color: var(--turn);
+  font-size: 0.98rem;
+  font-weight: 700;
+  animation: none;
+}
+.center-bar .has-table__action {
+  min-height: 0;
+  flex: 1;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0 0.4rem;
+  color: inherit;
+}
+.center-bar .is-next .has-table__action {
+  max-width: 6.4rem;
+  align-self: center;
+}
+.center-bar .is-turn .has-table__action {
+  flex-direction: column;
+  gap: 0;
+}
+.center-bar .is-winner .has-table__action svg,
+.center-bar .is-primary .has-table__action svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+}
+
+/* Con la franja del formato encima, baja para no tapar sus botones. */
+.has-mode .center-bar button.has-table {
+  margin: -0.45rem 0 -1.55rem;
+}
+
+/* Elegir los asientos: el botón cuenta cuántos van y se enciende al llenarse. */
+.center-bar.is-picking > button:not(.is-next) {
+  grid-column: 1;
+  font-size: 0.95rem;
+  line-height: 1.05;
+}
+.center-bar.is-picking > button:last-child {
+  grid-column: 3;
+}
+.center-bar.is-picking button:disabled {
+  color: var(--ink-soft);
+}
+.center-bar.is-picking .is-next:disabled {
+  background: #e9e4d3;
+  color: var(--ink);
+}
+.seat.is-choosing {
+  z-index: 1;
+}
+.seat-pick {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 0;
+  border-radius: 1.3rem;
+  background: none;
+  color: #fff;
+}
+button.seat-pick:focus-visible {
+  outline-color: #fff;
+  outline-offset: -8px;
+}
+.seat-pick b {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.seat-pick small {
+  font-size: 0.95rem;
+}
+.seat-pick i {
+  display: grid;
+  width: 3.4rem;
+  height: 3.4rem;
+  place-items: center;
+  border: 3px dashed #fff;
+  border-radius: 50%;
+}
+.seat-pick__name,
+.seat-pick__names button {
+  overflow: hidden;
+  max-width: 100%;
+  border: 2px solid var(--ink);
+  border-radius: 1.4rem;
+  background: var(--paper);
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.seat-pick__name {
+  padding: 0.35rem 1rem;
+  font-size: 1.1rem;
+}
+.seat-pick__names {
+  display: flex;
+  width: 100%;
+  max-width: 21rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.seat-pick__names button {
+  width: calc(50% - 0.25rem);
+  min-height: 2.75rem;
+  padding: 0.15rem 0.6rem;
+}
+.seat-pick__names.is-many {
+  max-width: 26rem;
+}
+.seat-pick__names.is-many button {
+  width: calc(33.3% - 0.35rem);
+}
+/* Con el teléfono acostado el asiento queda angosto y alto: un nombre por fila. */
+@container (max-height: 13rem) and (min-width: 16rem) {
+  .is-sideways .seat-pick {
+    gap: 0.4rem;
+    text-align: center;
+  }
+  .is-sideways .seat-pick__names.seat-pick__names button {
+    width: 100%;
+  }
+}
+.seat-pick__names button:active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+/* La espera: la mesa apagada, con una luz que la recorre, y el aviso encima. */
+.waiting {
+  position: relative;
+  display: grid;
+  height: 100%;
+  place-items: center;
+}
+.waiting__seats {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.waiting__seats i {
+  border: 2px solid var(--ink);
+  border-radius: 1.4rem;
+  opacity: 0.28;
+}
+.waiting__card {
+  position: relative;
+  display: grid;
+  width: min(21rem, calc(100% - 1.8rem));
+  gap: 0.75rem;
+  padding: 1.25rem 1.1rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 1.4rem;
+  background: var(--paper);
+  box-shadow: 4px 4px 0 var(--ink);
+  text-align: center;
+}
+.waiting__card h2 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.waiting__card [role='status'] p {
+  margin: 0.45rem 0 0;
+  color: var(--ink-soft);
+  text-wrap: balance;
+}
+.waiting__name {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  justify-self: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+.waiting__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waiting__name svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+.waiting__card .button.is-danger {
+  color: var(--danger);
+}
+.waiting__close {
+  position: absolute;
+  top: -1.1rem;
+  right: -0.7rem;
+}
+
+/* Tu torneo, en la pantalla de EDH-Tournaments. */
+.my-tournament p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+.my-tournament p:first-child svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.my-tournament p:first-child + h3 {
+  margin: 0.2rem 0 0.8rem;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}

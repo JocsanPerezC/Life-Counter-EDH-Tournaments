@@ -2,11 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ExternalLink, LogOut, RefreshCw } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
-import type { TournamentDetail } from '@/domain/tournament';
 import { Tournaments } from '@/features/account/Tournaments';
 import type { AccountStore } from '@/features/account/useAccount';
 import { useTexts } from '@/i18n';
-import { openSite, signIn, signInWithGoogle, type SignInError } from '@/lib/edh';
+import { openSite, signIn, signInWithGoogle, type MyTournament, type SignInError } from '@/lib/edh';
 
 function SignIn({ onEntered }: { onEntered: () => Promise<boolean> }) {
   const t = useTexts();
@@ -92,12 +91,16 @@ function SignIn({ onEntered }: { onEntered: () => Promise<boolean> }) {
 export function AccountSheet({
   store: { account, failed, refresh, leave },
   started,
-  onSeat,
+  joined,
+  onEnter,
   onClose,
 }: {
   store: AccountStore;
+  /** Hay una partida empezada: la mesa del torneo la reemplaza. */
   started: boolean;
-  onSeat: (detail: TournamentDetail, chosen: string[]) => void;
+  /** El torneo al que ya se entró. */
+  joined?: string;
+  onEnter: (tournament: MyTournament) => void;
   onClose: () => void;
 }) {
   const t = useTexts();
@@ -134,28 +137,15 @@ export function AccountSheet({
         </div>
       }
     >
+      {failed && (
+        <p className="problem" role="status">
+          {t.refreshFailed}
+        </p>
+      )}
+      <Tournaments ask={started} joined={joined} onEnter={onEnter} />
       <section>
-        {failed && (
-          <p className="problem" role="status">
-            {t.refreshFailed}
-          </p>
-        )}
         <p className="hint">{t.accountUse}</p>
-        <h3>{t.yourDecks}</h3>
-        {!account.decks.length && <p className="empty">{t.noDecks}</p>}
-        <ul className="results">
-          {account.decks.map((deck) => (
-            <li className="results__row" key={deck.id}>
-              {deck.commander?.image && <img src={deck.commander.image} alt="" loading="lazy" />}
-              <span>
-                {deck.name}
-                {deck.commander && <small>{deck.commander.name}</small>}
-              </span>
-            </li>
-          ))}
-        </ul>
       </section>
-      <Tournaments ask={started} onSeat={onSeat} />
     </Sheet>
   );
 }

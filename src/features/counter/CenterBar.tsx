@@ -8,12 +8,12 @@ import {
   Pause,
   Play,
   Sun,
-  Swords,
   Trophy,
   Undo2,
 } from 'lucide-react';
 import { elapsedAt, type Game } from '@/domain/game';
 import { totalMana, type Pool } from '@/domain/mana';
+import { MainButton } from '@/features/counter/MainButton';
 import { formatClock } from '@/features/counter/seats';
 import { TableClock } from '@/features/counter/SeatClock';
 import { useNow } from '@/features/counter/useNow';
@@ -69,12 +69,6 @@ export function CenterBar({
   const passing = !ended && turns && game.active !== undefined;
   return (
     <nav className={`center-bar${passing ? ' is-passing' : ''}`} style={{ gridRow }}>
-      {game.tournament && (
-        <p className="center-bar__table">
-          <Swords aria-hidden="true" />
-          {t.roundTable(game.tournament.round, game.tournament.table)}
-        </p>
-      )}
       <button
         type="button"
         className="is-undo"
@@ -85,13 +79,18 @@ export function CenterBar({
         <Undo2 aria-hidden="true" />
       </button>
       {ended && (
-        <button type="button" className="is-wide is-winner" onClick={onFinish}>
+        <MainButton table={game.tournament} className="is-wide is-winner" onClick={onFinish}>
           {ended === 'draw' ? <Handshake aria-hidden="true" /> : <Trophy aria-hidden="true" />}
           {ended === 'draw' ? t.finishDraw : t.finishGame}
-        </button>
+        </MainButton>
       )}
       {!ended && !turns && clock && (
-        <button type="button" className="is-wide is-turn" disabled={busy} onClick={onClock}>
+        <MainButton
+          table={game.tournament}
+          className="is-wide is-turn"
+          disabled={busy}
+          onClick={onClock}
+        >
           <span className={running ? undefined : 'is-paused'}>
             {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
             <TableClock game={game} settings={settings} onExpire={onExpire} />
@@ -99,26 +98,31 @@ export function CenterBar({
           <b key={String(running)}>
             {running ? t.pause : game.clock.elapsed > 0 ? t.resume : t.startClock}
           </b>
-        </button>
+        </MainButton>
       )}
       {!ended && !turns && !clock && (
-        <button type="button" className="is-wide" onClick={onHistory}>
+        <MainButton table={game.tournament} className="is-wide" onClick={onHistory}>
           <History aria-hidden="true" />
           {t.history}
-        </button>
+        </MainButton>
       )}
       {!ended && turns && game.active === undefined && (
-        <button type="button" className="is-wide is-primary" disabled={busy} onClick={onStart}>
+        <MainButton
+          table={game.tournament}
+          className="is-wide is-primary"
+          disabled={busy}
+          onClick={onStart}
+        >
           <Crown aria-hidden="true" />
           {starter === undefined ? t.start : t.starts(starter)}
-        </button>
+        </MainButton>
       )}
       {passing && (
         <>
           {clock ? (
             <button
               type="button"
-              className="is-wide is-turn"
+              className={`is-wide is-turn${time.length > 5 ? ' is-long' : ''}`}
               aria-label={`${t.turn(game.turn)}, ${time}. ${running ? t.pauseClock : t.resumeClock}`}
               onClick={onClock}
             >
@@ -133,9 +137,9 @@ export function CenterBar({
               <b key={game.turn}>{t.turn(game.turn)}</b>
             </p>
           )}
-          <button type="button" className="is-primary is-next" onClick={onNext}>
+          <MainButton table={game.tournament} className="is-primary is-next" onClick={onNext}>
             {t.nextTurn}
-          </button>
+          </MainButton>
         </>
       )}
       <button

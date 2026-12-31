@@ -145,4 +145,12 @@ describe('lifeCounter', () => {
       name: 'X',
     });
   });
+
+  it('un nombre largo del torneo sigue entero al volver a abrir', () => {
+    const table = freshCounter(4, 40);
+    table.seats[0].name = 'Maximiliano Fernández';
+    expect(restoreCounter(JSON.parse(JSON.stringify(table)))?.seats[0].name).toBe(
+      'Maximiliano Fernández',
+    );
+  });
 });

@@ -170,6 +170,14 @@ export function MenuSheet({
         </div>
       }
     >
+      <button type="button" className="edh-link" onClick={() => onOpen('account')}>
+        <Swords aria-hidden="true" />
+        <span>
+          EDH-Tournaments
+          <small>{account ? account.nickname : t.edhHint}</small>
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </button>
       <section>
         <h3>
           <Gamepad2 aria-hidden="true" />
@@ -481,14 +489,6 @@ export function MenuSheet({
           )}
         </section>
       )}
-      <button type="button" className="edh-link" onClick={() => onOpen('account')}>
-        <Swords aria-hidden="true" />
-        <span>
-          EDH-Tournaments
-          <small>{account ? account.nickname : t.edhHint}</small>
-        </span>
-        <ChevronRight aria-hidden="true" />
-      </button>
       {leaving && (
         <ConfirmDialog
           title={t.leaveTableTitle}

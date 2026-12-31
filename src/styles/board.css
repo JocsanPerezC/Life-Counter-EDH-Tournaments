@@ -290,35 +290,6 @@
 .center-bar {
   position: relative;
 }
-/* Mesa oficial de un torneo: va sobre el borde y no estorba a los toques. */
-.center-bar p.center-bar__table {
-  position: absolute;
-  z-index: 1;
-  bottom: calc(100% - 0.3rem);
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.05rem 0.6rem;
-  border: 2px solid var(--ink);
-  border-radius: 99px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1.3;
-  pointer-events: none;
-  translate: -50% 0;
-  white-space: nowrap;
-}
-.center-bar.is-passing p.center-bar__table {
-  left: 0;
-  translate: none;
-}
-.center-bar .center-bar__table svg {
-  width: 0.85rem;
-  height: 0.85rem;
-}
 .center-bar .is-over {
   color: var(--danger);
 }
@@ -355,46 +326,60 @@
 .center-bar button.is-next {
   position: relative;
   z-index: 2;
-  width: 100%;
-  height: 5.8rem;
-  margin: -1.35rem 0;
-  padding: 0 0.85rem;
+  min-width: 5.5rem;
+  height: 4.25rem;
+  margin: -0.58rem 0;
+  padding: 0 0.7rem;
   grid-column: 2;
-  border-width: 3px;
-  border-radius: 50%;
+  border-width: 2.5px;
+  border-radius: 1.15rem;
   /* El aro del color de la mesa lo separa de los asientos. */
   box-shadow:
     2px 3px 0 var(--ink),
-    1px 1px 0 6px var(--table);
-  font-size: 1.12rem;
+    1px 1px 0 5px var(--table);
+  font-size: 1.08rem;
   line-height: 1.05;
 }
 .center-bar button.is-next:active:not(:disabled) {
-  box-shadow: -1px -1px 0 6px var(--table);
-}
-/* Arriba está la franja del formato: baja un poco para no taparla. */
-.has-mode .center-bar button.is-next {
-  margin: -0.6rem 0 -2.1rem;
+  box-shadow: -1px -1px 0 5px var(--table);
 }
 /* Con turnos, pasar va al centro y sobresale donde se juntan los asientos. */
 .center-bar.is-passing {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) 5.8rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 .center-bar.is-passing > * {
   grid-row: 1;
 }
 .center-bar.is-passing .is-undo {
+  width: 2.6rem;
+  min-width: 0;
+  padding: 0;
   grid-column: 1;
   justify-self: start;
 }
 .center-bar.is-passing .is-turn {
   grid-column: 1;
-  margin-left: 3.4rem;
-  padding: 0 0.15rem;
-  font-size: 0.92rem;
+  min-width: 0;
+  margin-left: 2.95rem;
+  padding: 0;
+  font-size: 0.86rem;
   white-space: nowrap;
+}
+.center-bar.is-passing .is-turn span {
+  gap: 0.1rem;
+}
+.center-bar.is-passing .is-turn svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+/* Pasada la hora el reloj lleva tres números. */
+.center-bar.is-passing .is-long span {
+  font-size: 0.74rem;
+}
+.center-bar.is-passing .is-long svg {
+  width: 0.65rem;
 }
 .center-bar.is-passing .has-badge {
   width: calc(50% - 0.225rem);

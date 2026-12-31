@@ -134,6 +134,26 @@
   }
 }
 
+/* Mientras inicia la ronda, una luz recorre los asientos. */
+.waiting.is-live .waiting__seats i {
+  animation: wait-turn 4.8s ease-in-out calc(var(--order) * 1.2s) infinite;
+}
+@keyframes wait-turn {
+  12% {
+    opacity: 0.75;
+  }
+  30% {
+    opacity: 0.28;
+  }
+}
+.waiting__card {
+  animation: pop 320ms var(--spring);
+}
+.seat-pick__name,
+.seat-pick__names button {
+  animation: pop 240ms var(--spring) backwards;
+}
+
 /* Turnos: el borde respira y el aviso cae en su lugar. */
 .seat.is-active::after {
   animation:

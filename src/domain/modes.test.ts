@@ -85,7 +85,7 @@ describe('formatos', () => {
         reported: false,
       },
     };
-    const game = seatTournament(detail, ['a', 'b', 'c'], 'yo', 'sides');
+    const game = seatTournament(detail, detail.table!, ['a', 'b', 'c'], 'yo', 'sides');
     expect(game).toMatchObject({ format: 'Oathbreaker', tournament: { format: 'oathbreaker' } });
     expect(lives(game)).toEqual([20, 20, 20]);
     expect(restartGame(game).tournament).toBeDefined();
@@ -93,6 +93,7 @@ describe('formatos', () => {
     expect(restartGame(game, 3, 40, 'Commander').tournament).toBeUndefined();
     const planar = seatTournament(
       { ...detail, format: 'Planechase' },
+      detail.table!,
       ['a', 'b', 'c'],
       'yo',
       'sides',

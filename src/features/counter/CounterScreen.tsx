@@ -7,6 +7,7 @@ import {
   leaveTournament,
   newGame,
   passTurn,
+  pause,
   play,
   rematch,
   restartGame,
@@ -54,7 +55,10 @@ import { ModeStrip } from '@/features/modes/ModeStrip';
 import { PlaneSheet } from '@/features/modes/PlaneSheet';
 import { SchemeSheet } from '@/features/modes/SchemeSheet';
 import { useMode } from '@/features/modes/useMode';
+import { TournamentTable } from '@/features/tournament/TournamentTable';
+import { useJoined } from '@/features/tournament/useJoined';
 import { useTexts } from '@/i18n';
+import type { MyTournament } from '@/lib/edh';
 import { useFacing, useWakeLock, vibrate } from '@/lib/device';
 import type { Settings } from '@/lib/settings';
 import { readStored, writeStored } from '@/lib/storage';
@@ -85,6 +89,7 @@ export function CounterScreen({
   const accountStore = useAccount();
   const accountId = accountStore.account?.id;
   const { reports, sending, retry, send } = useReports(accountId);
+  const { joined, setJoined } = useJoined(accountId);
   // Al terminar la mesa de un torneo, después de celebrar se ve cómo va su resultado.
   const [showReport, setShowReport] = useState(false);
   const endCelebration = useCallback(() => {
@@ -98,6 +103,8 @@ export function CounterScreen({
   useEffect(() => writeStored(GAME_KEY, game), [game]);
 
   const { counter, layout, setup, mode } = game;
+  // En un torneo el contador solo se usa con la mesa que toca.
+  const waiting = game.tournament ? undefined : joined;
   const table = useMode(game, setGame, settings.language === 'es');
   const places = placeSeats(counter.players, layout);
   const rows = rowCount(places);
@@ -107,7 +114,7 @@ export function CounterScreen({
   const playing = activeSeats(game);
   const ending = outcome(game);
   const villain = setup?.villain;
-  const tap = (milliseconds = 8) => {
+  const tap = (milliseconds: number | number[] = 8) => {
     if (settings.vibration) vibrate(milliseconds);
   };
   const change = (next: (state: CounterState) => CounterState) => {
@@ -139,7 +146,9 @@ export function CounterScreen({
       const players = seats.map(({ player }) => player);
       const summary = buildSummary(archived, players);
       send({ table: tournament, seats, draft, summary, finishedAt: now });
-      setShowReport(true);
+      // Quien entró al torneo ve cómo va su resultado mientras espera la próxima mesa.
+      if (joined) setJoined({ ...joined, sent: tournament.podId, seen: false });
+      else setShowReport(true);
     }
     setCelebrating(
       result.winners.length
@@ -150,10 +159,28 @@ export function CounterScreen({
     jump(rematch, true);
     close();
   };
-  const seatTable = (detail: TournamentDetail, chosen: string[]) => {
+  /** Entrar al torneo deja quieta la partida abierta hasta que la reemplaza la de la mesa. */
+  const enter = ({ id, name }: MyTournament) => {
     if (!accountId) return;
-    jump((current) => seatTournament(detail, chosen, accountId, current.layout), true);
+    const now = Date.now();
+    setGame((current) => ({
+      ...(current.tournament ? leaveTournament(current) : current),
+      clock: pause(current.clock, now),
+    }));
+    setJoined({ id, name, account: accountId });
     close();
+  };
+  const seatTable = (
+    detail: TournamentDetail,
+    table: NonNullable<TournamentDetail['table']>,
+    order: string[],
+  ) => {
+    if (!accountId) return;
+    const next = seatTournament(detail, table, order, accountId, layout);
+    jump(() => next, true);
+    // Lo primero es quién empieza; en Archenemy, quién es el villano.
+    if (next.setup?.kind === 'archenemy') open({ kind: 'mode', rotation: 0 });
+    else if (settings.turns) open({ kind: 'start', rotation: facing() ?? 0 });
   };
   const turnTo = (seat: number) => {
     setPool(EMPTY_POOL);
@@ -204,110 +231,125 @@ export function CounterScreen({
       <p className="sr-only" role="status">
         {announcement}
       </p>
-      <div
-        className={`board${dealing ? ' is-dealing' : ''}${strip ? ' has-mode' : ''}${strip && rows > 2 ? ' is-tight' : ''}`}
-        style={{
-          gridTemplateRows: `repeat(${barAfter}, minmax(0, 1fr))${strip ? ' auto' : ''} auto${
-            rows > barAfter ? ` repeat(${rows - barAfter}, minmax(0, 1fr))` : ''
-          }`,
-        }}
-      >
-        {counter.seats.map((seat, index) => (
-          <Seat
-            key={`${round}-${index}`}
-            index={index}
-            name={seatName(counter, index, t)}
-            seat={seat}
-            place={places[index]}
-            gridRow={places[index].row + (places[index].row > barAfter ? 1 + strip : 0)}
-            compact={places[index].wide && rows >= 4}
-            monarch={counter.monarch === index}
-            initiative={counter.initiative === index}
-            villain={villain === index}
-            active={settings.turns && !spinning && playing.includes(index)}
-            highlighted={highlighted === index}
-            clock={
-              settings.turns &&
-              settings.clock &&
-              game.active !== undefined && (
-                <SeatClock
-                  game={game}
-                  index={index}
-                  settings={settings}
-                  onExpire={() => {
-                    // Un equipo tiene un solo tiempo: que avise una vez.
-                    if (playing[0] !== index) return;
-                    if (settings.vibration) vibrate([250, 120, 250]);
-                    setAnnouncement(t.timeUp(seatName(counter, index, t)));
-                  }}
-                />
-              )
-            }
-            onChange={(delta) => {
-              tap(Math.abs(delta) > 1 ? 25 : 8);
-              change((state) => changeLife(state, index, delta));
-            }}
-            onOpen={() =>
-              open({ kind: 'seat', index, rotation: facing() ?? places[index].rotation })
-            }
-          />
-        ))}
-        {setup && mode && (
-          <ModeStrip
-            game={game}
-            setup={setup}
-            play={mode}
-            table={table}
-            turns={settings.turns}
-            gridRow={barAfter + 1}
-            thin={rows > 2}
-            busy={spinning}
-            onOpen={() => openMode()}
-            onRoll={() => {
-              rollPlanar();
-              openMode(true);
-            }}
-            onReveal={() => {
-              tap(20);
-              table.reveal();
-              openMode();
-            }}
-          />
-        )}
-        <CenterBar
-          game={game}
-          settings={settings}
-          onExpire={() => {
-            if (settings.vibration) vibrate([250, 120, 250]);
-            setAnnouncement(t.tableTimeUp);
-          }}
-          gridRow={barAfter + 1 + strip}
-          busy={spinning}
-          ended={ending && (ending === 'draw' ? 'draw' : 'win')}
-          starter={villain === undefined ? undefined : seatName(counter, villain, t)}
-          onFinish={() => open({ kind: 'finish' })}
-          onUndo={() => {
-            tap();
-            const now = Date.now();
-            jump((current) => undo(current, now));
-          }}
-          onClock={() => {
-            const now = Date.now();
-            setGame((current) => ({ ...current, clock: toggleClock(current.clock, now) }));
-          }}
-          onNext={() => {
-            tap(20);
-            setPool(EMPTY_POOL);
-            const now = Date.now();
-            setGame((current) => passTurn(current, now));
-          }}
-          onStart={chooseFirst}
-          onHistory={() => open({ kind: 'history' })}
-          onMenu={() => open({ kind: 'menu' })}
-          pool={pool}
-          onMana={() => open({ kind: 'mana', rotation: tableRotation() })}
+      {waiting ? (
+        <TournamentTable
+          key={waiting.id}
+          joined={waiting}
+          layout={layout}
+          report={reports.find(({ table }) => table.podId === waiting.sent)}
+          sending={sending}
+          onReady={() => tap([200, 120, 200])}
+          onSeat={seatTable}
+          onSeen={() => setJoined({ ...waiting, seen: true })}
+          onReport={() => open({ kind: 'report' })}
+          onLeave={() => setJoined(undefined)}
         />
-      </div>
+      ) : (
+        <div
+          className={`board${dealing ? ' is-dealing' : ''}${strip ? ' has-mode' : ''}${strip && rows > 2 ? ' is-tight' : ''}`}
+          style={{
+            gridTemplateRows: `repeat(${barAfter}, minmax(0, 1fr))${strip ? ' auto' : ''} auto${
+              rows > barAfter ? ` repeat(${rows - barAfter}, minmax(0, 1fr))` : ''
+            }`,
+          }}
+        >
+          {counter.seats.map((seat, index) => (
+            <Seat
+              key={`${round}-${index}`}
+              index={index}
+              name={seatName(counter, index, t)}
+              seat={seat}
+              place={places[index]}
+              gridRow={places[index].row + (places[index].row > barAfter ? 1 + strip : 0)}
+              compact={places[index].wide && rows >= 4}
+              monarch={counter.monarch === index}
+              initiative={counter.initiative === index}
+              villain={villain === index}
+              active={settings.turns && !spinning && playing.includes(index)}
+              highlighted={highlighted === index}
+              clock={
+                settings.turns &&
+                settings.clock &&
+                game.active !== undefined && (
+                  <SeatClock
+                    game={game}
+                    index={index}
+                    settings={settings}
+                    onExpire={() => {
+                      // Un equipo tiene un solo tiempo: que avise una vez.
+                      if (playing[0] !== index) return;
+                      if (settings.vibration) vibrate([250, 120, 250]);
+                      setAnnouncement(t.timeUp(seatName(counter, index, t)));
+                    }}
+                  />
+                )
+              }
+              onChange={(delta) => {
+                tap(Math.abs(delta) > 1 ? 25 : 8);
+                change((state) => changeLife(state, index, delta));
+              }}
+              onOpen={() =>
+                open({ kind: 'seat', index, rotation: facing() ?? places[index].rotation })
+              }
+            />
+          ))}
+          {setup && mode && (
+            <ModeStrip
+              game={game}
+              setup={setup}
+              play={mode}
+              table={table}
+              turns={settings.turns}
+              gridRow={barAfter + 1}
+              thin={rows > 2}
+              busy={spinning}
+              onOpen={() => openMode()}
+              onRoll={() => {
+                rollPlanar();
+                openMode(true);
+              }}
+              onReveal={() => {
+                tap(20);
+                table.reveal();
+                openMode();
+              }}
+            />
+          )}
+          <CenterBar
+            game={game}
+            settings={settings}
+            onExpire={() => {
+              if (settings.vibration) vibrate([250, 120, 250]);
+              setAnnouncement(t.tableTimeUp);
+            }}
+            gridRow={barAfter + 1 + strip}
+            busy={spinning}
+            ended={ending && (ending === 'draw' ? 'draw' : 'win')}
+            starter={villain === undefined ? undefined : seatName(counter, villain, t)}
+            onFinish={() => open({ kind: 'finish' })}
+            onUndo={() => {
+              tap();
+              const now = Date.now();
+              jump((current) => undo(current, now));
+            }}
+            onClock={() => {
+              const now = Date.now();
+              setGame((current) => ({ ...current, clock: toggleClock(current.clock, now) }));
+            }}
+            onNext={() => {
+              tap(20);
+              setPool(EMPTY_POOL);
+              const now = Date.now();
+              setGame((current) => passTurn(current, now));
+            }}
+            onStart={chooseFirst}
+            onHistory={() => open({ kind: 'history' })}
+            onMenu={() => open({ kind: 'menu' })}
+            pool={pool}
+            onMana={() => open({ kind: 'mana', rotation: tableRotation() })}
+          />
+        </div>
+      )}
       {celebrating !== undefined && <Celebration text={celebrating} onEnd={endCelebration} />}
 
       {sheet?.kind === 'seat' && counter.seats[sheet.index] && (
@@ -410,7 +452,10 @@ export function CounterScreen({
           settings={settings}
           onPlay={change}
           onRestart={({ players, startingLife, format }) => {
-            jump((current) => restartGame(current, players, startingLife, format), true);
+            const next = restartGame(game, players, startingLife, format);
+            // Con otra gente u otro formato ya no es la mesa del torneo.
+            if (game.tournament && !next.tournament) setJoined(undefined);
+            jump(() => next, true);
             close();
           }}
           onLayout={(next) => setGame((current) => ({ ...current, layout: next }))}
@@ -418,7 +463,10 @@ export function CounterScreen({
           onChooseFirst={chooseFirst}
           account={accountStore.account}
           report={reports[0]}
-          onLeave={() => setGame(leaveTournament)}
+          onLeave={() => {
+            setJoined(undefined);
+            setGame(leaveTournament);
+          }}
           onOpen={(kind) => open({ kind })}
           onClose={close}
         />
@@ -460,7 +508,8 @@ export function CounterScreen({
         <AccountSheet
           store={accountStore}
           started={hasStarted(game)}
-          onSeat={seatTable}
+          joined={joined?.id}
+          onEnter={enter}
           onClose={close}
         />
       )}

@@ -14,6 +14,8 @@ export const TAX_STEP = 2;
 export const MAX_STARTING_LIFE = 999;
 /** Largo máximo del nombre de un asiento: tiene que caber en la pastilla del asiento. */
 export const SEAT_NAME_LIMIT = 20;
+/** Los nombres que llegan de una cuenta o un torneo pueden ser más largos. */
+const STORED_NAME_LIMIT = 80;
 
 /** Contadores propios que se ofrecen de una vez; cada jugador puede escribir otros. */
 export const EXTRA_PRESETS = ['treasure', 'clue', 'food', 'blood', 'creature'] as const;
@@ -157,7 +159,8 @@ export function restoreCounter(saved: unknown): CounterState | undefined {
   if (!Array.isArray(value.seats) || value.seats.length !== total) return undefined;
   const seats = value.seats.map((raw): SeatState => {
     const seat = (raw ?? {}) as Partial<SeatState>;
-    const name = typeof seat.name === 'string' ? cleanName(seat.name) : undefined;
+    const name =
+      typeof seat.name === 'string' ? cleanName(seat.name, STORED_NAME_LIMIT) : undefined;
     const commander = restoreCommander(seat.commander);
     return {
       ...(name ? { name } : {}),
@@ -188,8 +191,8 @@ export function restoreCounter(saved: unknown): CounterState | undefined {
   };
 }
 
-function cleanName(name: string) {
-  return name.trim().slice(0, SEAT_NAME_LIMIT) || undefined;
+function cleanName(name: string, limit = SEAT_NAME_LIMIT) {
+  return name.trim().slice(0, limit) || undefined;
 }
 
 /** Cambia el nombre de un asiento; vacío vuelve a «Jugador N». */

@@ -5,7 +5,7 @@
 import type { ArchivedGame, GameResult, Person } from '@/domain/archive';
 import { knownFormat, startingLifeFor } from '@/domain/formats';
 import { newGame, type Game } from '@/domain/game';
-import { PLAYER_OPTIONS, freshCounter, type SeatIdentity } from '@/domain/lifeCounter';
+import { freshCounter, type SeatIdentity } from '@/domain/lifeCounter';
 import { readRules, text, type Row, type TournamentRules } from '@/domain/official';
 import type { WinMethod } from '@/domain/winMethods';
 
@@ -73,67 +73,48 @@ export function readTournament(data: unknown): TournamentDetail | undefined {
   };
 }
 
-/** A quién se puede sentar: los de mi mesa, conmigo de primero, y los demás que tienen cuenta. */
-export function candidates({ me, players, table }: TournamentDetail) {
-  const mine = table?.playerIds ?? [me];
-  const own = players.filter(({ id }) => mine.includes(id));
-  return {
-    table: [...own.filter(({ id }) => id === me), ...own.filter(({ id }) => id !== me)],
-    others: players.filter(({ id, hasAccount }) => hasAccount && !mine.includes(id)),
-  };
+/** Los de la mesa que toca, conmigo de primero. Quien ya se retiró del torneo llega sin nombre. */
+export function tablePlayers({ me, players, table }: TournamentDetail): Participant[] {
+  const ids = table?.playerIds ?? [];
+  return [...ids.filter((id) => id === me), ...ids.filter((id) => id !== me)].map(
+    (id) => players.find((player) => player.id === id) ?? { id, name: '', hasAccount: false },
+  );
 }
 
-export const canSeat = (count: number) => PLAYER_OPTIONS.includes(count as 2);
-
-/** Por qué una partida con esas personas no se puede enviar; sin definir, es la mesa oficial. */
-export function unofficialReason(
-  { table }: TournamentDetail,
-  chosen: string[],
-): 'noTable' | 'saved' | 'otherPlayers' | undefined {
-  if (!table) return 'noTable';
-  const same =
-    chosen.length === table.playerIds.length && table.playerIds.every((id) => chosen.includes(id));
-  if (!same) return 'otherPlayers';
-  return table.saved ? 'saved' : undefined;
-}
-
-/** Partida nueva con las personas elegidas; si son las de la mesa que toca, queda como oficial. */
+/** Partida nueva y oficial con los de la mesa, en los asientos que eligieron. */
 export function seatTournament(
   detail: TournamentDetail,
-  chosen: string[],
+  table: NonNullable<TournamentDetail['table']>,
+  order: string[],
   account: string,
   layout: Game['layout'],
 ): Game {
-  const { table: mine, others } = candidates(detail);
-  const people = [...mine, ...others].filter(({ id }) => chosen.includes(id));
-  const { table } = detail;
-  const official = table && !unofficialReason(detail, chosen) ? table : undefined;
-  const seats = people.map(({ id, name, commander }): SeatIdentity => ({
-    name,
-    ...(commander ? { commander } : {}),
-    partner: false,
-    ...(official ? { player: id } : {}),
-  }));
+  const people = tablePlayers(detail);
+  const seats = order.map((player): SeatIdentity => {
+    const { name, commander } = people.find(({ id }) => id === player) ?? {};
+    return {
+      ...(name ? { name } : {}),
+      ...(commander ? { commander } : {}),
+      partner: false,
+      player,
+    };
+  });
   const { format, tracksKills, tracksFirstBlood, winMethods, name } = detail;
   const known = knownFormat(format);
   return {
     // Cada formato empieza con su vida y pone lo suyo en el centro.
-    ...newGame(freshCounter(people.length, startingLifeFor(known), seats), layout, known),
-    ...(official
-      ? {
-          tournament: {
-            account,
-            podId: official.podId,
-            name,
-            round: official.round,
-            table: official.number,
-            format,
-            tracksKills,
-            tracksFirstBlood,
-            winMethods,
-          },
-        }
-      : { event: name }),
+    ...newGame(freshCounter(seats.length, startingLifeFor(known), seats), layout, known),
+    tournament: {
+      account,
+      podId: table.podId,
+      name,
+      round: table.round,
+      table: table.number,
+      format,
+      tracksKills,
+      tracksFirstBlood,
+      winMethods,
+    },
   };
 }
 

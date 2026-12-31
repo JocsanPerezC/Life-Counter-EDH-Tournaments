@@ -20,15 +20,14 @@ import {
 } from '@/domain/report';
 import {
   buildSummary,
-  candidates,
   emptyDraft,
   gameResult,
   isComplete,
   readTournament,
   reportResults,
   seatTournament,
+  tablePlayers,
   toggleWinner,
-  unofficialReason,
   type ResultDraft,
   type TournamentDetail,
 } from '@/domain/tournament';
@@ -59,36 +58,26 @@ const answer = {
 };
 const detail = readTournament(answer) as TournamentDetail;
 const table = ['a', 'c', 'd'];
-const official = () => seatTournament(detail, table, 'yo', 'sides');
+const official = () => seatTournament(detail, detail.table!, ['c', 'a', 'd'], 'yo', 'sides');
 const saved = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 describe('la mesa del torneo', () => {
-  it('ofrece a los de mi mesa y a los demás solo si tienen cuenta', () => {
+  it('ofrece solo a los de la mesa, conmigo de primero', () => {
     expect(detail.winMethods).toEqual(['combo']);
-    const people = candidates(detail);
-    expect(people.table.map(({ id }) => id)).toEqual(['c', 'a', 'd']);
-    expect(people.others).toEqual([]);
+    expect(tablePlayers(detail).map(({ id }) => id)).toEqual(['c', 'a', 'd']);
+    // Quien se retiró sigue en la mesa, aunque ya no esté entre los participantes.
+    const gone = { ...detail, players: detail.players.filter(({ id }) => id !== 'a') };
+    expect(tablePlayers(gone).map(({ name }) => name)).toEqual(['Jugador c', '', 'Jugador d']);
     const early = readTournament({ ...answer, table: null }) as TournamentDetail;
-    expect(candidates(early).table.map(({ id }) => id)).toEqual(['c']);
-    expect(candidates(early).others.map(({ id }) => id)).toEqual(['d']);
+    expect(tablePlayers(early)).toEqual([]);
     expect(readTournament(null)).toBeUndefined();
   });
 
-  it('es oficial solo con los de la mesa y sin guardar', () => {
-    expect(unofficialReason(detail, ['d', 'c', 'a'])).toBeUndefined();
-    expect(unofficialReason(detail, ['c', 'd'])).toBe('otherPlayers');
-    expect(unofficialReason({ ...detail, table: undefined }, table)).toBe('noTable');
-    const done = { ...detail, table: { ...detail.table!, saved: true } };
-    expect(unofficialReason(done, table)).toBe('saved');
-
-    const game = official();
+  it('sienta a cada quien donde eligió, con su comandante', () => {
+    const game = seatTournament(detail, detail.table!, ['a', 'd', 'c'], 'yo', 'sides');
     expect(game.tournament).toMatchObject({ account: 'yo', podId: 'pod', round: 2, table: 1 });
-    expect(game.counter.seats.map((seat) => seat.player)).toEqual(['c', 'a', 'd']);
-    expect(game.counter.seats[0].commander).toEqual({ name: 'Atraxa', image: 'https://x/a.jpg' });
-    const casual = seatTournament(detail, ['c', 'd'], 'yo', 'sides');
-    expect(casual.tournament).toBeUndefined();
-    expect(casual.event).toBe('Liga');
-    expect(casual.counter.seats.every((seat) => seat.player === undefined)).toBe(true);
+    expect(game.counter.seats.map((seat) => seat.player)).toEqual(['a', 'd', 'c']);
+    expect(game.counter.seats[2].commander).toEqual({ name: 'Atraxa', image: 'https://x/a.jpg' });
   });
 
   it('sigue siendo oficial al cambiar de lugar, deshacer, reiniciar y volver a abrir', () => {

@@ -213,11 +213,11 @@ describe('la mesa', () => {
     expect(screen.getByRole('button', { name: /Seguir/ })).toHaveTextContent('01:05');
   });
 
-  it('lo de EDH-Tournaments va de último en el menú', () => {
+  it('lo de EDH-Tournaments va de primero en el menú', () => {
     render(<App />);
     tap('Menú');
     const buttons = [...document.querySelectorAll('.sheet__body button')];
-    expect(buttons.at(-1)).toHaveTextContent('EDH-Tournaments');
+    expect(buttons[0]).toHaveTextContent('EDH-Tournaments');
     expect(screen.queryByText('Iniciar sesión')).toBeNull();
     tap(/^EDH-Tournaments/);
     expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
@@ -527,36 +527,86 @@ describe('la cuenta de EDH-Tournaments', () => {
     tap('Menú');
     tap(/^EDH-Tournaments/);
     await flush();
-    tap('Elegir jugadores');
-    await flush();
+    tap('Entrar al torneo');
   };
+  /** Entra, y al iniciar la ronda cada quien elige su asiento. */
+  const sit = async (...names: string[]) => {
+    await openTournament();
+    await look();
+    names.forEach((name, seat) => {
+      fireEvent.click(within(seatAt(seat + 1)).getByText('Elegir jugador'));
+      tap(name);
+    });
+    tap(/Listo/);
+    tap('Cerrar');
+  };
+  const seatAt = (number: number) => screen.getByRole('region', { name: `Asiento ${number}` });
+  /** La app pregunta por la mesa apenas se entra. */
+  const look = () => act(async () => void (await new Promise((done) => setTimeout(done, 5))));
   const seats = () => screen.getAllByRole('region').map((seat) => seat.getAttribute('aria-label'));
 
-  it('elige a los del torneo y avisa si reemplaza una partida', async () => {
-    vi.mocked(edh.loadTournament).mockResolvedValueOnce(undefined).mockResolvedValue(detail);
+  it('espera a que inicie la ronda y cada quien elige su asiento', async () => {
+    vi.mocked(edh.loadTournament)
+      .mockResolvedValueOnce({ ...detail, table: undefined })
+      .mockRejectedValueOnce(new Error('sin conexión'))
+      .mockResolvedValue(detail);
     render(<App />);
     tap('Restar vida a Jugador 1');
     cleanup();
     await openTournament();
-    expect(screen.getByRole('alert')).toHaveTextContent('ya terminó');
-    tap('Elegir jugadores');
+    tap('Entrar');
+    await look();
+    expect(screen.getByText('Esperando a que inicie la ronda')).toBeInTheDocument();
+    // El contador no se puede usar mientras tanto.
+    expect(screen.queryByRole('button', { name: /^Restar vida/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Menú' })).toBeNull();
+    tap('Revisar ahora');
     await flush();
-    expect(screen.getByText(/^Mesa oficial/)).toBeInTheDocument();
-    tap('Beto');
-    expect(screen.getByText(/^No son los de tu mesa/)).toBeInTheDocument();
-    tap('Sentarlos en la mesa (4)');
-    tap('Reemplazar');
-    expect(seats()).toEqual(['Ana', 'Luis', 'Sofi', 'Beto']);
-    expect(life('Ana')).toBe('40');
-    expect(screen.queryByText('Ronda 2, mesa 1')).toBeNull();
+    expect(screen.getByText('Sin conexión')).toBeInTheDocument();
+    tap('Revisar ahora');
+    await flush();
+    fireEvent.click(within(seatAt(2)).getByText('Elegir jugador'));
+    expect(screen.queryByRole('button', { name: 'Beto' })).toBeNull();
+    tap('Ana (tú)');
+    expect(screen.getByRole('button', { name: /1 de 3/ })).toBeDisabled();
+    fireEvent.click(within(seatAt(1)).getByText('Elegir jugador'));
+    expect(screen.queryByRole('button', { name: 'Ana (tú)' })).toBeNull();
+    tap('Sofi');
+    expect(seatAt(3)).toHaveTextContent('Luis');
+    tap(/Listo/);
+    expect(screen.getByRole('dialog', { name: '¿Quién empieza?' })).toBeInTheDocument();
+    tap('Sofi');
+    expect(seats()).toEqual(['Sofi', 'Ana', 'Luis']);
+    expect(life('Sofi')).toBe('40');
+    expect(screen.getByText('Ronda 2, mesa 1')).toBeInTheDocument();
+  });
+
+  it('salir del torneo devuelve la partida que estaba abierta', async () => {
+    vi.mocked(edh.loadTournament).mockResolvedValue({
+      ...detail,
+      table: { ...detail.table, reported: true },
+    });
+    render(<App />);
+    tap('Restar vida a Jugador 1');
+    cleanup();
+    await openTournament();
+    tap('Entrar');
+    await look();
+    expect(screen.getByText('Tu mesa ya envió su resultado')).toBeInTheDocument();
+    cleanup();
+    // Al volver a abrir la app sigue en el torneo.
+    render(<App />);
+    await look();
+    tap('Usar este celular igual');
+    expect(seatAt(1)).toBeInTheDocument();
+    tap('Salir');
+    expect(life('Jugador 1')).toBe('39');
   });
 
   it('juega la mesa oficial, envía el resultado y lo corrige', async () => {
-    vi.useFakeTimers();
     vi.mocked(edh.loadTournament).mockResolvedValue(detail);
     vi.mocked(edh.sendTableReport).mockReset().mockRejectedValue(new Error('sin conexión'));
-    await openTournament();
-    tap('Sentarlos en la mesa (3)');
+    await sit('Ana (tú)', 'Luis');
     expect(seats()).toEqual(['Ana', 'Luis', 'Sofi']);
     expect(screen.getByText('Ronda 2, mesa 1')).toBeInTheDocument();
     tap('Ficha de Luis');
@@ -587,22 +637,28 @@ describe('la cuenta de EDH-Tournaments', () => {
       draft: { winners: [0], method: 'combo', points: [1, 0, 0], kills: [2, 0, 0], firstBlood: 1 },
       summary: { startingLife: 40, players: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3', life: 39 }] },
     });
-    // La revancha ya no es del torneo, y el resultado sigue pendiente aunque falló.
-    expect(screen.queryByText('Ronda 2, mesa 1')).toBeNull();
-    await act(async () => void vi.advanceTimersByTime(3000));
-    expect(screen.getByRole('dialog', { name: 'Resultado de la mesa' })).toBeInTheDocument();
+    // El contador vuelve a esperar, y el resultado sigue pendiente aunque falló.
+    await look();
+    expect(screen.getByText('Falta enviar el resultado')).toBeInTheDocument();
     expect(screen.getByText(/^Falta enviarlo/)).toBeInTheDocument();
 
     vi.mocked(edh.sendTableReport).mockReset().mockResolvedValue('sent');
     await act(async () => void window.dispatchEvent(new Event('online')));
-    expect(screen.getByText(/^Enviado\. Falta/)).toBeInTheDocument();
+    expect(screen.getByText('Resultado enviado')).toBeInTheDocument();
+    tap('Corregir resultado');
     expect(screen.getByRole('button', { name: 'Enviar corrección' })).toBeDisabled();
     winner('Luis');
     tap('Enviar corrección');
     await flush();
     expect(vi.mocked(edh.sendTableReport).mock.lastCall?.[0].draft.winners).toEqual([1]);
     expect(edh.sendTableReport).toHaveBeenCalledTimes(2);
+    const dialog = within(screen.getByRole('dialog', { name: 'Resultado de la mesa' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
+    // La X deja solo la espera; el resultado sigue a mano.
     tap('Cerrar');
+    expect(screen.getByText('Esperando la próxima ronda')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver resultado' })).toBeInTheDocument();
+    tap('Salir del torneo');
     tap('Menú');
     expect(screen.getByRole('button', { name: /Resultado de la mesa.*enviado/ })).toBeVisible();
     tap('Partidas guardadas');
@@ -611,8 +667,7 @@ describe('la cuenta de EDH-Tournaments', () => {
 
   it('se puede dejar la mesa del torneo sin perder la partida', async () => {
     vi.mocked(edh.loadTournament).mockResolvedValue(detail);
-    await openTournament();
-    tap('Sentarlos en la mesa (3)');
+    await sit('Ana (tú)', 'Luis');
     tap('Restar vida a Ana');
     tap('Menú');
     tap('Dejar de usarla para el torneo');

@@ -111,10 +111,6 @@
 .mode.is-thin .mode__card b {
   font-size: 1.02rem;
 }
-/* La etiqueta de la mesa oficial sube al borde de la franja para no taparla. */
-.board.has-mode .center-bar p.center-bar__table {
-  bottom: calc(100% + 0.5rem + var(--strip) - 0.3rem);
-}
 .seat__marks li.is-villain {
   background: var(--paper);
   color: var(--danger);

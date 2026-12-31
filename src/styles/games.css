@@ -380,8 +380,9 @@
   line-height: 1;
 }
 
-/* Última opción del menú: lleva a la pantalla de EDH-Tournaments. */
+/* Primera opción del menú: lleva a la pantalla de EDH-Tournaments. */
 .edh-link {
+  margin-bottom: 0.8rem;
   display: flex;
   width: 100%;
   align-items: center;
