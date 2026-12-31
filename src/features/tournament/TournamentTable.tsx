@@ -67,6 +67,7 @@ export function TournamentTable({
       name={joined.name}
       stage={stage}
       loaded={detail !== undefined}
+      freeTables={detail?.freeTables === true}
       problem={problem}
       checking={checking}
       table={table}

@@ -30,6 +30,7 @@ import {
   type TournamentDetail,
 } from '@/domain/tournament';
 import { AccountSheet } from '@/features/account/AccountSheet';
+import { TournamentGame } from '@/features/account/TournamentGame';
 import { useAccount } from '@/features/account/useAccount';
 import { CardSheet } from '@/features/cards/CardSheet';
 import { CenterBar } from '@/features/counter/CenterBar';
@@ -462,11 +463,7 @@ export function CounterScreen({
           onSettings={onSettings}
           onChooseFirst={chooseFirst}
           account={accountStore.account}
-          report={reports[0]}
-          onLeave={() => {
-            setJoined(undefined);
-            setGame(leaveTournament);
-          }}
+          unsent={reports[0] !== undefined && reports[0].status !== 'sent'}
           onOpen={(kind) => open({ kind })}
           onClose={close}
         />
@@ -509,6 +506,17 @@ export function CounterScreen({
           store={accountStore}
           started={hasStarted(game)}
           joined={joined?.id}
+          game={
+            <TournamentGame
+              table={game.tournament}
+              report={reports[0]}
+              onReport={() => open({ kind: 'report' })}
+              onLeave={() => {
+                setJoined(undefined);
+                setGame(leaveTournament);
+              }}
+            />
+          }
           onEnter={enter}
           onClose={close}
         />

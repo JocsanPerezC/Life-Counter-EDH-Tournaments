@@ -15,6 +15,7 @@ export interface OfficialTable extends TournamentRules {
   account: string;
   podId: string;
   name: string;
+  /** 0 en un torneo de mesas libres. */
   round: number;
   table: number;
 }

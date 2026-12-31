@@ -70,6 +70,7 @@ describe('formatos', () => {
     const detail: TournamentDetail = {
       id: 't',
       name: 'Liga',
+      freeTables: false,
       format: 'oathbreaker',
       tracksKills: false,
       tracksFirstBlood: false,

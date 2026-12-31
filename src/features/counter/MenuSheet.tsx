@@ -11,10 +11,8 @@ import {
   History,
   Layers,
   LayoutGrid,
-  LogOut,
   RotateCcw,
   Search,
-  Send,
   Settings2,
   SunMoon,
   Swords,
@@ -37,7 +35,6 @@ import {
   setDaytime,
   type CounterState,
 } from '@/domain/lifeCounter';
-import type { TableReport } from '@/domain/report';
 import { ChanceResult, type Throw } from '@/features/counter/ChanceResult';
 import { random } from '@/features/counter/chance';
 import { seatName } from '@/features/counter/seats';
@@ -78,8 +75,7 @@ export function MenuSheet({
   game,
   settings,
   account,
-  report,
-  onLeave,
+  unsent,
   onPlay,
   onRestart,
   onLayout,
@@ -91,16 +87,14 @@ export function MenuSheet({
   game: Game;
   settings: Settings;
   account: Account | null;
-  /** El último resultado de torneo, enviado o por enviar. */
-  report?: TableReport;
-  /** Deja de ser la mesa del torneo. */
-  onLeave: () => void;
+  /** Hay un resultado de torneo por enviar. */
+  unsent: boolean;
   onPlay: (change: (counter: CounterState) => CounterState) => void;
   onRestart: (next: Restart) => void;
   onLayout: (layout: Layout) => void;
   onSettings: (settings: Settings) => void;
   onChooseFirst: () => void;
-  onOpen: (sheet: 'history' | 'finish' | 'games' | 'account' | 'cards' | 'report') => void;
+  onOpen: (sheet: 'history' | 'finish' | 'games' | 'account' | 'cards') => void;
   onClose: () => void;
 }) {
   const t = useTexts();
@@ -111,8 +105,6 @@ export function MenuSheet({
   const [pending, setPending] = useState<Restart>();
   const customLife = !LIFE_OPTIONS.includes(startingLife as 20);
   const [otherLife, setOtherLife] = useState<string>();
-  const [leaving, setLeaving] = useState(false);
-  const { tournament } = game;
 
   const nextId = (result?.id ?? 0) + 1;
   // Reiniciar siempre avisa si hay algo que perder.
@@ -174,7 +166,7 @@ export function MenuSheet({
         <Swords aria-hidden="true" />
         <span>
           EDH-Tournaments
-          <small>{account ? account.nickname : t.edhHint}</small>
+          <small>{unsent ? t.unsentResult : account ? account.nickname : t.edhHint}</small>
         </span>
         <ChevronRight aria-hidden="true" />
       </button>
@@ -453,54 +445,6 @@ export function MenuSheet({
           ))}
         </div>
       </section>
-      {(tournament || report) && (
-        <section>
-          <h3>
-            <Trophy aria-hidden="true" />
-            {t.tournamentSection}
-          </h3>
-          {tournament && (
-            <>
-              <b>{t.tableLabel(tournament.name, tournament.round, tournament.table)}</b>
-              <p className="hint">{t.official}</p>
-              <button type="button" className="button is-full" onClick={() => setLeaving(true)}>
-                <LogOut aria-hidden="true" />
-                {t.leaveTable}
-              </button>
-            </>
-          )}
-          {report && (
-            <button type="button" className="button is-full" onClick={() => onOpen('report')}>
-              <Send aria-hidden="true" />
-              <span>
-                {t.reportTitle}
-                <small>
-                  {t.roundTable(report.table.round, report.table.table)} ·{' '}
-                  {
-                    t.reportShort[
-                      report.status === 'waiting' || report.status === 'sent'
-                        ? report.status
-                        : 'problem'
-                    ]
-                  }
-                </small>
-              </span>
-            </button>
-          )}
-        </section>
-      )}
-      {leaving && (
-        <ConfirmDialog
-          title={t.leaveTableTitle}
-          text={t.leaveTableText}
-          action={t.leaveTableConfirm}
-          onCancel={() => setLeaving(false)}
-          onConfirm={() => {
-            setLeaving(false);
-            onLeave();
-          }}
-        />
-      )}
       {pending && (
         <ConfirmDialog
           title={t.newGameTitle}

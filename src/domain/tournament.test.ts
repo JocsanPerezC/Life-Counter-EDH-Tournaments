@@ -62,6 +62,14 @@ const official = () => seatTournament(detail, detail.table!, ['c', 'a', 'd'], 'y
 const saved = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 describe('la mesa del torneo', () => {
+  it('en mesas libres no hay ronda; una base que no las conoce sigue por rondas', () => {
+    const free = readTournament({ ...answer, freeTables: true }) as TournamentDetail;
+    expect(free).toMatchObject({ freeTables: true, table: { round: 0, number: 1 } });
+    expect(detail).toMatchObject({ freeTables: false, table: { round: 2 } });
+    const game = seatTournament(free, free.table!, ['c', 'a', 'd'], 'yo', 'sides');
+    expect(game.tournament).toMatchObject({ round: 0, table: 1 });
+  });
+
   it('ofrece solo a los de la mesa, conmigo de primero', () => {
     expect(detail.winMethods).toEqual(['combo']);
     expect(tablePlayers(detail).map(({ id }) => id)).toEqual(['c', 'a', 'd']);

@@ -34,6 +34,10 @@
   padding: 0.26rem 0.32rem 0.3rem;
   color: inherit;
 }
+/* Mesas libres: sin ronda, la mesa ocupa toda la franja. */
+.center-bar .table-tag > span:only-child {
+  grid-column: 1 / -1;
+}
 .center-bar .table-tag > span + span {
   border-left: 1.5px solid rgb(255 253 247 / 0.3);
 }

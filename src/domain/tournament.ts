@@ -19,10 +19,13 @@ export interface TournamentDetail extends TournamentRules {
   id: string;
   name: string;
   me: string;
+  /** Mesas libres: sin rondas, cada mesa se arma cuando hay gente. */
+  freeTables: boolean;
   players: Participant[];
-  /** La mesa que toca en la ronda en juego. */
+  /** La mesa que toca ahora. */
   table?: {
     podId: string;
+    /** 0 en un torneo de mesas libres. */
     round: number;
     number: number;
     playerIds: string[];
@@ -37,11 +40,14 @@ export function readTournament(data: unknown): TournamentDetail | undefined {
   const row = (data ?? {}) as Row;
   if (!text(row.id) || !text(row.me)) return undefined;
   const table = row.table as Row | null | undefined;
+  // La base solo lo manda si ya conoce las mesas libres.
+  const freeTables = row.freeTables === true;
   return {
     ...readRules(row),
     id: text(row.id),
     name: text(row.name),
     me: text(row.me),
+    freeTables,
     players: rows(row.players).map((player) => {
       const image = text(player.commanderImage);
       return {
@@ -62,7 +68,7 @@ export function readTournament(data: unknown): TournamentDetail | undefined {
       ? {
           table: {
             podId: text(table.podId),
-            round: Number(table.round),
+            round: freeTables ? 0 : Number(table.round),
             number: Number(table.number),
             playerIds: (Array.isArray(table.playerIds) ? table.playerIds : []).map(String),
             saved: table.saved === true,

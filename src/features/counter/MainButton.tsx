@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { useTexts } from '@/i18n';
 
-/** El botón grande de la barra. En un torneo lleva arriba una franja con la ronda y la mesa. */
+/** El botón grande de la barra. En un torneo lleva arriba una franja con la ronda y la mesa (sin ronda, solo la mesa). */
 export function MainButton({
   table,
   className = '',
@@ -22,9 +22,11 @@ export function MainButton({
       <p className="sr-only">{t.roundTable(table.round, table.table)}</p>
       <button type="button" className={`${className} has-table`} {...button}>
         <span className="table-tag" aria-hidden="true">
-          <span>
-            {t.roundWord} <b>{table.round}</b>
-          </span>
+          {table.round > 0 && (
+            <span>
+              {t.roundWord} <b>{table.round}</b>
+            </span>
+          )}
           <span>
             {t.tableWord} <b>{table.table}</b>
           </span>

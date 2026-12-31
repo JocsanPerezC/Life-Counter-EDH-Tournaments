@@ -11,6 +11,7 @@ export function WaitingCard({
   name,
   stage,
   loaded,
+  freeTables,
   problem,
   checking,
   table,
@@ -26,6 +27,8 @@ export function WaitingCard({
   stage: TableStage;
   /** Ya se supo algo del torneo desde que se abrió. */
   loaded: boolean;
+  /** Torneo sin rondas: se espera una mesa, no la ronda. */
+  freeTables: boolean;
   problem?: 'offline' | 'closed';
   checking: boolean;
   table: TournamentDetail['table'];
@@ -54,9 +57,11 @@ export function WaitingCard({
           ? [t.reportedTitle, t.reportedHint(t.roundTable(table.round, table.number))]
           : !loaded
             ? [t.lookingForTable, '']
-            : stage === 'next'
-              ? [t.waitingNext, t.waitingNextHint]
-              : [t.waitingRound, t.waitingRoundHint];
+            : freeTables
+              ? [t.waitingTable, t.waitingTableHint]
+              : stage === 'next'
+                ? [t.waitingNext, t.waitingNextHint]
+                : [t.waitingRound, t.waitingRoundHint];
   const live = !reported && problem === undefined;
   return (
     <div className={`waiting${live ? ' is-live' : ''}`}>

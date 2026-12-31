@@ -28,7 +28,7 @@ Hermano de [EDH Tournaments](https://edh-tournaments.vercel.app). Funciona sin c
   - Las cartas se bajan de Scryfall la primera vez que se elige el modo y quedan en el dispositivo; el arte necesita conexión la primera vez que se ve.
 - **Partidas guardadas:** quién ganó, cómo, cuánto duró, la gráfica de vidas y quién gana más, por persona y por comandante. Al guardar empieza la revancha.
 - **Cuenta opcional** de EDH Tournaments: usar tus mazos y sentar a tus amigos.
-- **Mesa de torneo:** desde el menú, entra a tu torneo. El contador espera a que inicie la ronda; entonces cada quien toca su lugar y elige su nombre entre los de tu mesa. Al terminar pide lo que lleva ese torneo (puntos, kills, primera sangre) y lo envía. Cuenta cuando quien organiza lo confirma en Rondas. Después espera la próxima ronda. Sin conexión, el envío espera en el celular.
+- **Mesa de torneo:** desde el menú, entra a tu torneo. El contador espera a que inicie la ronda; entonces cada quien toca su lugar y elige su nombre entre los de tu mesa. Al terminar pide lo que lleva ese torneo (puntos, kills, primera sangre) y lo envía. Cuenta cuando quien organiza lo confirma en Rondas. Después espera la próxima ronda. En un torneo de mesas libres no hay rondas: espera tu próxima mesa, que sale apenas la arman. Sin conexión, el envío espera en el celular.
 - Animaciones, que se pueden apagar en los ajustes.
 - La partida se guarda en el dispositivo y sigue ahí al volver a abrir.
 

@@ -504,6 +504,7 @@ describe('la cuenta de EDH-Tournaments', () => {
     tracksFirstBlood: true,
     winMethods: ['combo' as const],
     me: 'p1',
+    freeTables: false,
     players: [
       player('p4', 'Beto'),
       player('p1', 'Ana'),
@@ -579,6 +580,21 @@ describe('la cuenta de EDH-Tournaments', () => {
     expect(seats()).toEqual(['Sofi', 'Ana', 'Luis']);
     expect(life('Sofi')).toBe('40');
     expect(screen.getByText('Ronda 2, mesa 1')).toBeInTheDocument();
+  });
+
+  it('en mesas libres espera su próxima mesa y no habla de rondas', async () => {
+    const free = { ...detail, freeTables: true };
+    vi.mocked(edh.loadTournament)
+      .mockResolvedValueOnce({ ...free, table: undefined })
+      .mockResolvedValue({ ...free, table: { ...detail.table, round: 0, number: 4 } });
+    await openTournament();
+    await look();
+    expect(screen.getByText('Esperando tu próxima mesa')).toBeInTheDocument();
+    expect(screen.queryByText(/ronda/i)).toBeNull();
+    tap('Revisar ahora');
+    await flush();
+    expect(screen.getByText('Mesa 4')).toBeInTheDocument();
+    expect(screen.queryByText(/ronda/i)).toBeNull();
   });
 
   it('salir del torneo devuelve la partida que estaba abierta', async () => {
@@ -660,7 +676,12 @@ describe('la cuenta de EDH-Tournaments', () => {
     expect(screen.getByRole('button', { name: 'Ver resultado' })).toBeInTheDocument();
     tap('Salir del torneo');
     tap('Menú');
-    expect(screen.getByRole('button', { name: /Resultado de la mesa.*enviado/ })).toBeVisible();
+    tap(/^EDH-Tournaments/);
+    expect(
+      await screen.findByRole('button', { name: /Resultado de la mesa.*enviado/ }),
+    ).toBeVisible();
+    tap('Cerrar');
+    tap('Menú');
     tap('Partidas guardadas');
     expect(screen.getByText('Liga · Ronda 2, mesa 1')).toBeInTheDocument();
   });
@@ -670,6 +691,7 @@ describe('la cuenta de EDH-Tournaments', () => {
     await sit('Ana (tú)', 'Luis');
     tap('Restar vida a Ana');
     tap('Menú');
+    tap(/^EDH-Tournaments/);
     tap('Dejar de usarla para el torneo');
     tap('Dejarla');
     tap('Cerrar');

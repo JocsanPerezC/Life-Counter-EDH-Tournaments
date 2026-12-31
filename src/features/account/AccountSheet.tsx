@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { ExternalLink, LogOut, RefreshCw } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
@@ -92,6 +92,7 @@ export function AccountSheet({
   store: { account, failed, refresh, leave },
   started,
   joined,
+  game,
   onEnter,
   onClose,
 }: {
@@ -100,6 +101,8 @@ export function AccountSheet({
   started: boolean;
   /** El torneo al que ya se entró. */
   joined?: string;
+  /** La mesa del torneo que se juega y su resultado. */
+  game: ReactNode;
   onEnter: (tournament: MyTournament) => void;
   onClose: () => void;
 }) {
@@ -109,6 +112,7 @@ export function AccountSheet({
     return (
       <Sheet title="EDH-Tournaments" subtitle={t.edhHint} onClose={onClose}>
         <SignIn onEntered={refresh} />
+        {game}
       </Sheet>
     );
   return (
@@ -143,6 +147,7 @@ export function AccountSheet({
         </p>
       )}
       <Tournaments ask={started} joined={joined} onEnter={onEnter} />
+      {game}
       <section>
         <p className="hint">{t.accountUse}</p>
       </section>
